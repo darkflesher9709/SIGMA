@@ -1,5 +1,6 @@
 """Idempotent PostgreSQL account storage for hosted deployments."""
 
+import certifi
 import psycopg
 
 from app.core.config import get_settings
@@ -11,7 +12,7 @@ def connect():
         raise RuntimeError("DATABASE_URL no está configurada")
     if not url.startswith(("postgresql://", "postgres://")):
         raise ValueError("DATABASE_URL debe apuntar a PostgreSQL")
-    return psycopg.connect(url, sslmode="verify-full", sslrootcert="system", connect_timeout=10)
+    return psycopg.connect(url, sslmode="verify-full", sslrootcert=certifi.where(), connect_timeout=10)
 
 
 def migrate() -> None:
