@@ -7,6 +7,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from app.core.config import get_settings
+from app.repositories.accounts import connect, migrate
 from app.security.auth import hash_password
 
 
@@ -21,6 +23,16 @@ def main() -> None:
     password = getpass.getpass("Contraseña nueva: ")
     if len(password) < 12:
         parser.error("La contraseña debe tener al menos 12 caracteres.")
+    if get_settings().database_url:
+        migrate()
+        with connect() as connection:
+            connection.execute(
+                "INSERT INTO sigma_users (username, display_name, password_hash) VALUES (%s, %s, %s) "
+                "ON CONFLICT (username) DO UPDATE SET display_name = EXCLUDED.display_name, password_hash = EXCLUDED.password_hash",
+                (args.username, args.name.strip(), hash_password(password)),
+            )
+        print("Cuenta guardada en PostgreSQL")
+        return
     accounts = json.loads(args.file.read_text(encoding="utf-8")) if args.file.exists() else {}
     if not isinstance(accounts, dict):
         parser.error("El archivo de usuarios no tiene un formato válido.")

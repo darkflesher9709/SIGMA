@@ -17,13 +17,20 @@ from app.agents.deadlines.rules import (
 )
 from app.api.pdf_tools import router as pdf_tools_router
 from app.core.config import get_settings
+from app.repositories.accounts import connect as database_connect
+from app.repositories.accounts import migrate as migrate_database
 from app.security.auth import get_account, make_token, require_user, verify_password
 
 settings = get_settings()
-frontend_dist = Path(__file__).resolve().parents[2] / "front" / "dist"
+backend_dist = Path(__file__).resolve().parent / "static"
+frontend_dist = backend_dist if (backend_dist / "index.html").is_file() else Path(__file__).resolve().parents[2] / "front" / "dist"
 app = FastAPI(title="SIGMA AI v1.0", description="Plataforma local de demostración. No oficial.", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(pdf_tools_router)
+if settings.database_url:
+    @app.on_event("startup")
+    def initialize_database() -> None:
+        migrate_database()
 if settings.sigma_serve_frontend and (frontend_dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="frontend-assets")
 
@@ -81,6 +88,18 @@ async def favicon() -> Response:
 @app.get("/api/v1/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "version": "1.0.0", "mode": "local-demo"}
+
+
+@app.get("/api/v1/health/database")
+def database_health() -> dict[str, str]:
+    if not get_settings().database_url:
+        raise HTTPException(503, "Base de datos no configurada")
+    try:
+        with database_connect() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except Exception as exc:
+        raise HTTPException(503, "Base de datos no disponible") from exc
+    return {"status": "ok", "database": "postgresql"}
 
 
 @app.post("/api/v1/auth/login")

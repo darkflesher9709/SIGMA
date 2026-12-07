@@ -1,0 +1,14 @@
+!app/static/
+.env
+.env.*
+users.json
+tests/
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+private/
+.deploy-package/
+build/
+*.egg-info/

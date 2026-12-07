@@ -2,6 +2,7 @@
 
 Para compartir la plataforma dentro de la red del trabajo, consulta [despliegue interno](docs/despliegue-interno.md).
 Para publicar la interfaz de demostración en GitHub Pages, consulta [GitHub Pages](docs/github-pages.md).
+Para desplegar frontend y backend juntos en una dirección HTTPS, consulta [FastAPI Cloud y Neon](docs/fastapi-cloud.md).
 
 **Sistema Inteligente de Gestión Multiagente Administrativa** · Inteligencia que transforma procesos.
 

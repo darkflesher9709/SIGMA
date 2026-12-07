@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     sigma_cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     sigma_users_file: str = ""
     sigma_serve_frontend: bool = False
+    database_url: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

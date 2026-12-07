@@ -4,7 +4,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Combine, FileImage, FileLock2, FileMi
 import type { LucideIcon } from 'lucide-react'
 import { request, uploadPdf } from '../services/api'
 import SignatureInput from './SignatureInput'
-import { PAGES_DEMO } from '../pages-mode'
+import { HOSTED_DEMO, PAGES_DEMO } from '../pages-mode'
 import './pdf-tools.css'
 import './pdf-colors.css'
 import './signature-options.css'
@@ -103,7 +103,7 @@ export default function PdfToolsPage() {
       setPassword('')
     } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) }
   }
-  return <div className="pdf-page"><div className="page-heading"><div><div className="eyebrow"><FileText size={15} /> SIGMA PDF TOOLS</div><h1>Centro de gestión documental</h1><p>{PAGES_DEMO ? 'Explora las herramientas. El procesamiento requiere el servidor de SIGMA.' : 'Procesa tus archivos en este equipo y descarga el resultado.'}</p></div><span className="pdf-local-badge">{PAGES_DEMO ? 'Vista de demostración' : 'Procesamiento local'}</span></div>
+  return <div className="pdf-page"><div className="page-heading"><div><div className="eyebrow"><FileText size={15} /> SIGMA PDF TOOLS</div><h1>Centro de gestión documental</h1><p>{PAGES_DEMO ? 'Explora las herramientas. El procesamiento requiere el servidor de SIGMA.' : HOSTED_DEMO ? 'Procesa archivos de prueba en el servidor y descarga el resultado.' : 'Procesa tus archivos en este equipo y descarga el resultado.'}</p></div><span className="pdf-local-badge">{PAGES_DEMO ? 'Vista de demostración' : HOSTED_DEMO ? 'Procesamiento en servidor' : 'Procesamiento local'}</span></div>
     <div className="pdf-tools-grid">{TOOLS.map(option => <button type="button" key={option.id} className={`pdf-tool-card ${tool.id === option.id ? 'selected' : ''}`} style={{ '--tool-color': option.color } as CSSProperties} onClick={() => chooseTool(option)}><span><option.icon size={22} strokeWidth={2.2} /></span><strong>{option.title}</strong><small>{option.description}</small></button>)}</div>
     <div className="pdf-workspace" style={{ '--tool-color': tool.color } as CSSProperties}><section className="panel pdf-work-panel"><div className="panel-head"><div><h3>{tool.title}</h3><p>{tool.description}</p></div><tool.icon size={22} color={tool.color} /></div>
       <input ref={inputRef} className="pdf-hidden-input" type="file" accept={tool.accept || (tool.images ? 'image/png,image/jpeg,image/webp' : 'application/pdf,.pdf')} multiple={tool.multiple} onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = '' }} />

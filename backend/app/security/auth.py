@@ -37,6 +37,10 @@ def get_account(username: str) -> tuple[str, str] | None:
     settings = get_settings()
     if username == settings.sigma_username and settings.sigma_password_hash:
         return settings.sigma_password_hash, "Alexander Sabogal"
+    if settings.database_url:
+        from app.repositories.accounts import find_account
+
+        return find_account(username)
     if not settings.sigma_users_file:
         return None
     try:
