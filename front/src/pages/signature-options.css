@@ -1,0 +1,4 @@
+.signature-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.signature-options .pdf-option{min-width:0}
+.signature-options input,.signature-options select{width:100%;min-width:0}
+@media(max-width:600px){.signature-options{grid-template-columns:1fr}}

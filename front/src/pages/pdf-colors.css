@@ -1,0 +1,45 @@
+.pdf-tool-card > span {
+  background: color-mix(in srgb, var(--tool-color) 18%, var(--panel));
+  color: var(--tool-color);
+  border: 1px solid color-mix(in srgb, var(--tool-color) 28%, transparent);
+}
+
+.pdf-tool-card.selected {
+  border-color: var(--tool-color);
+  background: color-mix(in srgb, var(--tool-color) 10%, var(--panel));
+}
+
+.pdf-tool-card:hover {
+  border-color: var(--tool-color);
+}
+
+.pdf-tool-card.selected > strong {
+  color: var(--tool-color);
+}
+
+.pdf-workspace .pdf-dropzone {
+  border-color: color-mix(in srgb, var(--tool-color) 55%, var(--line));
+  background: color-mix(in srgb, var(--tool-color) 5%, var(--panel));
+  color: var(--tool-color);
+}
+
+.pdf-workspace .pdf-dropzone:focus-visible,
+.pdf-workspace .pdf-dropzone:hover {
+  outline-color: var(--tool-color);
+  background: color-mix(in srgb, var(--tool-color) 10%, var(--panel));
+}
+
+.pdf-workspace .pdf-file-icon {
+  color: var(--tool-color);
+}
+
+.pdf-option small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+html[data-theme='light'] .pdf-tool-card > span,
+html[data-theme='light'] .pdf-tool-card.selected > strong {
+  color: color-mix(in srgb, var(--tool-color) 65%, #102238);
+}

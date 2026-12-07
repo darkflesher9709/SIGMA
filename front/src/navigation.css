@@ -1,0 +1,50 @@
+.nav-link.agent-nav {
+  height: 54px;
+}
+
+.nav-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.1;
+}
+
+.nav-copy small {
+  color: #7993b1;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.nav-copy strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.nav-link.active .nav-copy small {
+  color: #7dd3fc;
+}
+
+.agent-list a div small:first-child {
+  color: #38bdf8;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  margin-top: 0;
+}
+
+.agent-list a div strong {
+  margin-top: 4px;
+}
+
+.lower-grid.single-panel {
+  grid-template-columns: 1fr;
+}
+
+@media (max-width: 900px) {
+  .collapsed .nav-link .nav-copy {
+    display: flex;
+  }
+}
