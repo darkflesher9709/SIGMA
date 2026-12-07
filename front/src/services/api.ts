@@ -1,7 +1,10 @@
+import { PAGES_DEMO } from '../pages-mode'
+
 // In production, serve the frontend and API behind the same origin when possible.
 export const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000/api/v1' : '/api/v1')).replace(/\/$/, '')
 
 export async function request<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+  if (PAGES_DEMO) throw new Error('Esta función requiere el servidor de SIGMA. GitHub Pages muestra solo la interfaz de demostración.')
   const token = sessionStorage.getItem('sigma_token')
   const response = await fetch(`${API}${path}`, {
     method,
@@ -20,6 +23,7 @@ export async function request<T>(path: string, method: 'GET' | 'POST' = 'GET', b
 }
 
 export async function uploadPdf(operation: string, files: File[], options: Record<string, string>, signature?: File | null): Promise<{ blob: Blob; filename: string }> {
+  if (PAGES_DEMO) throw new Error('Las herramientas PDF requieren el servidor de SIGMA y no están disponibles en GitHub Pages.')
   const form = new FormData()
   files.forEach(file => form.append('files', file))
   Object.entries(options).forEach(([key, value]) => form.append(key, value))

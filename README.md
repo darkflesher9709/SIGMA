@@ -1,6 +1,7 @@
 # SIGMA AI v1.0
 
 Para compartir la plataforma dentro de la red del trabajo, consulta [despliegue interno](docs/despliegue-interno.md).
+Para publicar la interfaz de demostración en GitHub Pages, consulta [GitHub Pages](docs/github-pages.md).
 
 **Sistema Inteligente de Gestión Multiagente Administrativa** · Inteligencia que transforma procesos.
 
