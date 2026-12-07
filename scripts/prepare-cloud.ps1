@@ -27,6 +27,12 @@ try {
 }
 
 if (-not (Test-Path -LiteralPath (Join-Path $source 'index.html'))) { throw 'Falta front/dist/index.html' }
+$targetFull = [IO.Path]::GetFullPath($target)
+$expectedTarget = [IO.Path]::GetFullPath((Join-Path $projectRoot 'backend\app\static'))
+if ($targetFull -ne $expectedTarget -or -not $targetFull.StartsWith($projectRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw 'La carpeta de salida no está dentro del proyecto.'
+}
+if (Test-Path -LiteralPath $targetFull) { Remove-Item -LiteralPath $targetFull -Recurse -Force }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force
 Write-Host 'Frontend preparado en backend/app/static para FastAPI Cloud.'

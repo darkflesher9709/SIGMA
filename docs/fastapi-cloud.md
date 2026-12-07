@@ -24,7 +24,7 @@ El script compila `front` para la ruta `/` y copia el resultado a `backend/app/s
 1. Crear o reutilizar un proyecto **Free** en Neon. Copiar su cadena de conexión desde el panel de Neon. No pegarla en Git ni en el chat.
 2. Crear o reutilizar una aplicación **Hobby** en FastAPI Cloud. La aplicación no se conecta a sistemas institucionales.
 3. Ejecutar `scripts/configure-cloud.ps1` en tu propia PowerShell. El script pide la conexión de Neon sin mostrarla, crea una cuenta de prueba con contraseña nueva de al menos 12 caracteres, guarda `DATABASE_URL` y `SIGMA_SESSION_SECRET` como secretos del servidor, y activa `SIGMA_SERVE_FRONTEND=true`. No reutilizar la contraseña personal compartida anteriormente.
-4. Para añadir cuentas independientes después, usar `backend/add_user.py` con `DATABASE_URL` configurada temporalmente en tu terminal. No compartir una sola cuenta entre compañeros.
+4. Para añadir cuentas independientes después, ejecutar `powershell -ExecutionPolicy Bypass -File '.\scripts\configure-cloud.ps1' -AddUserOnly` desde la raíz del proyecto. Pedirá la cadena de Neon sin mostrarla y una contraseña nueva, sin cambiar las variables del servidor ni reiniciarlo. No compartir una sola cuenta entre compañeros.
 
 La conexión PostgreSQL fuerza `sslmode=verify-full` y `sslrootcert=system`: verifica la cadena de certificados y el nombre del host. La migración `CREATE TABLE IF NOT EXISTS sigma_users` se ejecuta al iniciar la aplicación y se puede repetir sin borrar datos.
 

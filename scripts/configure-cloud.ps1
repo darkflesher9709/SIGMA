@@ -1,3 +1,5 @@
+param([switch]$AddUserOnly)
+
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $backendRoot = Join-Path $projectRoot 'backend'
@@ -31,6 +33,7 @@ try {
     $env:DATABASE_URL = $databaseUrl
     & $python add_user.py $username $displayName
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear la cuenta en Neon.' }
+    if ($AddUserOnly) { return }
 
     $databaseUrl | & $cloud cloud env set DATABASE_URL --value-stdin --secret --no-redeploy
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo guardar DATABASE_URL en FastAPI Cloud.' }
