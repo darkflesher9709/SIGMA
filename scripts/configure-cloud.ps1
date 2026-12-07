@@ -1,4 +1,4 @@
-param([switch]$AddUserOnly)
+﻿param([switch]$AddUserOnly)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -17,14 +17,18 @@ $username = Read-Host 'Cédula o identificador para tu cuenta de prueba'
 $displayName = Read-Host 'Nombre visible (Enter para Alexander Sabogal)'
 if (-not $displayName) { $displayName = 'Alexander Sabogal' }
 
-$secureUrl = Read-Host 'Pega DATABASE_URL de Neon (no se mostrará)' -AsSecureString
+$secureUrl = Read-Host 'Pega Connection string de Neon (no la URL del navegador; no se mostrará)' -AsSecureString
 $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureUrl)
 try {
     $databaseUrl = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
 } finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
 }
-if ($databaseUrl -notmatch '^postgres(ql)?://') { throw 'La conexión debe empezar por postgresql:// o postgres://' }
+$connectionMatches = [regex]::Matches($databaseUrl, '(?i)postgres(?:ql)?://[^\s''"`<>]+')
+if ($connectionMatches.Count -ne 1) {
+    throw 'Copia la cadena de conexión de Neon. Debe contener una sola URL que empiece por postgresql:// o postgres://.'
+}
+$databaseUrl = $connectionMatches[0].Value.TrimEnd(';')
 
 Push-Location $backendRoot
 try {
