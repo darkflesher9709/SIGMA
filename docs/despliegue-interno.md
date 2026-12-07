@@ -9,7 +9,7 @@ Crear un repositorio **privado** en GitHub y vincularlo desde esta carpeta:
 ```powershell
 cd 'C:\PROYECTOS ALEXANDER\SIGMA'
 git remote add origin https://github.com/ORGANIZACION/SIGMA.git
-git push -u origin feature/sigma-office-conversions
+git push -u origin main
 ```
 
 No subir `backend/.env`, `backend/users.json`, documentos de trabajo, `backend/.venv`, `front/node_modules` ni `front/dist`. `.gitignore` excluye estos archivos y carpetas. El procedimiento en `knowledge/public` es una referencia pública del proyecto.
