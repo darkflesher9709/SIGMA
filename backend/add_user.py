@@ -2,6 +2,7 @@
 
 import argparse
 import getpass
+import hmac
 import json
 import os
 import tempfile
@@ -23,6 +24,9 @@ def main() -> None:
     password = getpass.getpass("Contraseña nueva: ")
     if len(password) < 12:
         parser.error("La contraseña debe tener al menos 12 caracteres.")
+    confirmation = getpass.getpass("Confirma la contraseña nueva: ")
+    if not hmac.compare_digest(password, confirmation):
+        parser.error("Las contraseñas no coinciden. La cuenta no se modificó.")
     if get_settings().database_url:
         migrate()
         with connect() as connection:
