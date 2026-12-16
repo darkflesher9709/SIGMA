@@ -71,11 +71,14 @@ export default function PdfToolsPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [libreOfficeReady, setLibreOfficeReady] = useState<boolean | null>(null)
+  const requiresLibreOffice = tool.id.endsWith('-to-pdf')
+  const conversionUnavailable = requiresLibreOffice && libreOfficeReady === false
   const inputRef = useRef<HTMLInputElement>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { if (PAGES_DEMO) return; request<{ libreoffice: boolean }>('/pdf/capabilities').then(result => setLibreOfficeReady(result.libreoffice)).catch(() => setLibreOfficeReady(null)) }, [])
 
-  function chooseTool(next: Operation) { setTool(next); setFiles([]); setPages(''); setPassword(''); setWatermark(''); setSignatureFile(null); setPageNumber('1'); setPosition('abajo-derecha'); setSignatureWidth('55'); setError(''); setMessage('') }
+  function chooseTool(next: Operation) { setTool(next); setFiles([]); setPages(''); setPassword(''); setWatermark(''); setSignatureFile(null); setPageNumber('1'); setPosition('abajo-derecha'); setSignatureWidth('55'); setError(''); setMessage(''); requestAnimationFrame(() => workspaceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
   function addFiles(input: FileList | File[]) {
     const incoming = Array.from(input)
     const valid = incoming.filter(file => tool.accept ? tool.accept.split(',').some(ext => file.name.toLowerCase().endsWith(ext)) : tool.images ? /\.(png|jpe?g|webp)$/i.test(file.name) : /\.pdf$/i.test(file.name))
@@ -89,7 +92,8 @@ export default function PdfToolsPage() {
     setFiles(current => { const from = current.findIndex(item => item.id === source); const to = current.findIndex(item => item.id === target); if (from < 0 || to < 0) return current; const next = [...current]; next.splice(to, 0, next.splice(from, 1)[0]); return next })
   }
   async function process() {
-    if (PAGES_DEMO) { setError('Para procesar documentos se necesita el backend de SIGMA. Esta página pública solo muestra la interfaz.'); return }
+    if (PAGES_DEMO) { setError('Para procesar documentos se necesita el backend de SIAC IA. Esta página pública solo muestra la interfaz.'); return }
+    if (conversionUnavailable) { setError('Esta conversión necesita LibreOffice en el servidor y aún no está disponible.'); return }
     if (files.length < (tool.id === 'unir' ? 2 : 1)) { setError(tool.id === 'unir' ? 'Selecciona al menos dos PDF.' : 'Selecciona un archivo.'); return }
     if (tool.id === 'firmar' && !signatureFile) { setError('Dibuja tu firma o carga una imagen de firma.'); return }
     setBusy(true); setError(''); setMessage('')
@@ -103,9 +107,9 @@ export default function PdfToolsPage() {
       setPassword('')
     } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) }
   }
-  return <div className="pdf-page"><div className="page-heading"><div><div className="eyebrow"><FileText size={15} /> SIGMA PDF TOOLS</div><h1>Centro de gestión documental</h1><p>{PAGES_DEMO ? 'Explora las herramientas. El procesamiento requiere el servidor de SIGMA.' : HOSTED_DEMO ? 'Procesa archivos de prueba en el servidor y descarga el resultado.' : 'Procesa tus archivos en este equipo y descarga el resultado.'}</p></div><span className="pdf-local-badge">{PAGES_DEMO ? 'Vista de demostración' : HOSTED_DEMO ? 'Procesamiento en servidor' : 'Procesamiento local'}</span></div>
-    <div className="pdf-tools-grid">{TOOLS.map(option => <button type="button" key={option.id} className={`pdf-tool-card ${tool.id === option.id ? 'selected' : ''}`} style={{ '--tool-color': option.color } as CSSProperties} onClick={() => chooseTool(option)}><span><option.icon size={22} strokeWidth={2.2} /></span><strong>{option.title}</strong><small>{option.description}</small></button>)}</div>
-    <div className="pdf-workspace" style={{ '--tool-color': tool.color } as CSSProperties}><section className="panel pdf-work-panel"><div className="panel-head"><div><h3>{tool.title}</h3><p>{tool.description}</p></div><tool.icon size={22} color={tool.color} /></div>
+  return <div className="pdf-page"><div className="page-heading"><div><div className="eyebrow"><FileText size={15} /> SIAC IA PDF TOOLS</div><h1>Centro de gestión documental</h1><p>{PAGES_DEMO ? 'Explora las herramientas. El procesamiento requiere el servidor de SIAC IA.' : HOSTED_DEMO ? 'Procesa archivos de prueba en el servidor y descarga el resultado.' : 'Procesa tus archivos en este equipo y descarga el resultado.'}</p></div><span className="pdf-local-badge">{PAGES_DEMO ? 'Vista de demostración' : HOSTED_DEMO ? 'Procesamiento en servidor' : 'Procesamiento local'}</span></div>
+    <div className="pdf-tools-grid">{TOOLS.map(option => <button type="button" key={option.id} aria-pressed={tool.id === option.id} className={`pdf-tool-card ${tool.id === option.id ? 'selected' : ''}`} style={{ '--tool-color': option.color } as CSSProperties} onClick={() => chooseTool(option)}><span><option.icon size={22} strokeWidth={2.2} /></span><strong>{option.title}</strong><small>{option.description}</small></button>)}</div>
+    <div ref={workspaceRef} className="pdf-workspace" style={{ '--tool-color': tool.color } as CSSProperties}><section className="panel pdf-work-panel"><div className="panel-head"><div><h3>{tool.title}</h3><p>{tool.description}</p></div><tool.icon size={22} color={tool.color} /></div>
       <input ref={inputRef} className="pdf-hidden-input" type="file" accept={tool.accept || (tool.images ? 'image/png,image/jpeg,image/webp' : 'application/pdf,.pdf')} multiple={tool.multiple} onChange={event => { if (event.target.files) addFiles(event.target.files); event.target.value = '' }} />
       <div className="pdf-dropzone" role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click() }} onClick={() => inputRef.current?.click()} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); addFiles(event.dataTransfer.files) }}><ArrowUpFromLine size={26} /><strong>Arrastra archivos aquí</strong><span>o haz clic para seleccionarlos</span><small>{tool.accept ? tool.accept.toUpperCase() : tool.images ? 'JPG, PNG y WebP' : 'PDF'} · 25 MB por archivo</small></div>
       {files.length > 0 && <><div className="pdf-list-heading"><strong>Archivos seleccionados ({files.length})</strong>{tool.multiple && <small>Arrastra para cambiar el orden</small>}</div><div className="pdf-file-list">{files.map(item => <SortableFile key={item.id} item={item} onMove={reorder} onRemove={() => setFiles(current => current.filter(file => file.id !== item.id))} />)}</div></>}
@@ -114,9 +118,9 @@ export default function PdfToolsPage() {
       {(tool.id === 'proteger' || tool.id === 'desbloquear') && <label className="pdf-option">{tool.id === 'proteger' ? 'Nueva contraseña (mínimo 8 caracteres)' : 'Contraseña actual'}<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="off" /></label>}
       {tool.id === 'marca-de-agua' && <label className="pdf-option">Texto de la marca de agua<input value={watermark} onChange={event => setWatermark(event.target.value)} maxLength={80} placeholder="Ejemplo: BORRADOR" /></label>}
       {tool.id === 'firmar' && <><SignatureInput onChange={setSignatureFile} onError={setError} /><div className="signature-options"><label className="pdf-option">Página<input type="number" min="1" step="1" value={pageNumber} onChange={event => setPageNumber(event.target.value)} /></label><label className="pdf-option">Posición<select value={position} onChange={event => setPosition(event.target.value)}><option value="abajo-derecha">Abajo a la derecha</option><option value="abajo-izquierda">Abajo a la izquierda</option><option value="arriba-derecha">Arriba a la derecha</option><option value="arriba-izquierda">Arriba a la izquierda</option></select></label><label className="pdf-option">Ancho de firma (mm)<input type="number" min="25" max="100" step="1" value={signatureWidth} onChange={event => setSignatureWidth(event.target.value)} /></label></div></>}
-      {tool.id.endsWith('-to-pdf') && libreOfficeReady === false && <div className="info-banner">Esta conversión requiere LibreOffice local. Configura LIBREOFFICE_PATH con la ruta de soffice.exe y reinicia el backend.</div>}
+      {conversionUnavailable && <div className="info-banner" role="status">{HOSTED_DEMO ? 'Esta conversión requiere LibreOffice y aún no está disponible en este servidor.' : 'Esta conversión requiere LibreOffice local. Configura LIBREOFFICE_PATH con la ruta de soffice.exe y reinicia el backend.'}</div>}
       {error && <div className="error-banner" role="alert">{error}</div>}{message && <div className="pdf-success" role="status">{message}</div>}
-      <button className="primary-button pdf-process" type="button" onClick={() => void process()} disabled={busy || PAGES_DEMO}><ArrowDownToLine size={18} /> {busy ? 'Procesando…' : `Procesar y descargar`}</button>
+      <button className="primary-button pdf-process" type="button" onClick={() => void process()} disabled={busy || PAGES_DEMO || conversionUnavailable}><ArrowDownToLine size={18} /> {busy ? 'Procesando…' : conversionUnavailable ? 'Conversión no disponible' : 'Procesar y descargar'}</button>
       <p className="pdf-privacy">Los archivos se procesan en memoria y no se guardan en el servidor. Utiliza solo documentos autorizados.</p>
     </section><section className="panel pdf-preview-panel"><div className="panel-head"><div><h3>Documento</h3><p>Comprueba el archivo antes de procesarlo</p></div></div>{files[0] ? <PdfPreview file={files[0].file} /> : <div className="empty-result"><div><FileText size={26} /></div><strong>Sin archivo seleccionado</strong><p>Elige una herramienta y añade un archivo para comenzar.</p></div>}</section></div>
   </div>

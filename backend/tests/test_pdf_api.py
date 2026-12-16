@@ -3,12 +3,14 @@ from zipfile import ZipFile
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
 from app.api.pdf_tools import pdf_status, process_pdf
 from app.main import app
+from app.security.auth import require_user
 from app.services.pdf_tools import protect_pdf
 
 
@@ -103,3 +105,18 @@ def test_pdf_status_and_invalid_operation():
     with pytest.raises(HTTPException) as error:
         complete(process_pdf("inexistente", [MemoryUpload("ejemplo.pdf", sample_pdf())]))
     assert error.value.status_code == 404
+
+
+def test_merge_http_endpoint_requires_session_and_returns_two_pages():
+    document = sample_pdf()
+    files = [("files", (name, document, "application/pdf")) for name in ("uno.pdf", "dos.pdf")]
+    with TestClient(app) as client:
+        assert client.post("/api/v1/pdf/unir", files=files).status_code == 401
+        app.dependency_overrides[require_user] = lambda: "usuario-de-prueba"
+        try:
+            response = client.post("/api/v1/pdf/unir", files=files)
+        finally:
+            app.dependency_overrides.pop(require_user, None)
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert len(PdfReader(BytesIO(response.content)).pages) == 2

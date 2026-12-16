@@ -2,6 +2,12 @@
   height: 54px;
 }
 
+.colleague-nav {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
 .nav-copy {
   display: flex;
   min-width: 0;

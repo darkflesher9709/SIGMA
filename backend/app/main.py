@@ -24,7 +24,7 @@ from app.security.auth import get_account, make_token, require_user, verify_pass
 settings = get_settings()
 backend_dist = Path(__file__).resolve().parent / "static"
 frontend_dist = backend_dist if (backend_dist / "index.html").is_file() else Path(__file__).resolve().parents[2] / "front" / "dist"
-app = FastAPI(title="SIGMA AI v1.0", description="Plataforma local de demostración. No oficial.", version="1.0.0")
+app = FastAPI(title="SIAC IA v1.0", description="Plataforma independiente de demostración. No oficial.", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(pdf_tools_router)
 if settings.database_url:
