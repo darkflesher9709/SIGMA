@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import pdfplumber
 
 DOCUMENTS = {"matrix.pdf": "dependency", "entidad.pdf": "entity", "tips.pdf": "rule"}
+REVIEWED_ENTITY_SHA256 = "bb66b71d5eb204103287328774b608e0f791d835c90444dd0269fbaf086d089a"
 PERSONAL_PATTERNS = (
     (re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"), "[correo omitido]"),
     (re.compile(r"(?<!\d)(?:\+?57\s*)?3\d{2}[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)"), "[teléfono omitido]"),
@@ -83,7 +84,7 @@ def extract_records(filename: str, data: bytes) -> tuple[list[ExtractedRecord], 
                         status = "no_vigente"
                     key = hashlib.sha256(f"{kind}:{page_number}:{row_number}:{title}".encode()).hexdigest()[:20]
                     extracted.append(ExtractedRecord(key, kind, page_number, row_number, title, content, confusion, exclusion, status))
-        if kind == "entity":
+        if kind == "entity" and hashlib.sha256(data).hexdigest() == REVIEWED_ENTITY_SHA256:
             # These entries sit outside the table borders in the source pages.
             for page_number, title, content in (
                 (5, "SECRETARÍA DE LA MUJER", "Orientación y asesoría jurídica; atención psicosocial; atención a mujeres víctimas de violencia; Casas de Igualdad de Oportunidades; Línea Púrpura; prevención y atención de violencias contra las mujeres; orientación para autonomía económica; violencia de género con énfasis sexual y feminicidio."),

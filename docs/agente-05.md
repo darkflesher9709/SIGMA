@@ -2,6 +2,8 @@
 
 El Agente 05 usa la base PostgreSQL existente. Al importar `matrix.pdf`, `entidad.pdf` y `tips.pdf`, conserva el original en PostgreSQL, crea una versión por SHA-256 y extrae filas de tablas. Las páginas vacías se omiten. Cada registro conserva documento y página. Ninguna fila se marca automáticamente como validada.
 
+En la versión de `entidad.pdf` revisada para esta entrega, dos entidades aparecen fuera de los bordes de la tabla; sus textos se transcribieron con página de origen y se agregan solo cuando el SHA-256 coincide con esa versión. Una versión distinta requiere revisar esas dos entradas antes de incorporarlas.
+
 ## Uso
 
 1. Inicia sesión con la cuenta administradora y entra en **Alexander Sabogal → Agente 05 → Conocimiento**.
