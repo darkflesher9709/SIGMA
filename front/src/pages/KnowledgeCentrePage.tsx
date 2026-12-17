@@ -82,6 +82,9 @@ export default function KnowledgeCentrePage() {
   const pageItems = shown.slice((page - 1) * 8, page * 8)
   const latest = documents.filter(document => document.is_current)
   const correctIds = new Set(academy?.attempts.filter(attempt => attempt.correct).map(attempt => attempt.question_id) || [])
+  const displayError = error === 'El Agente 05 requiere PostgreSQL' && import.meta.env.DEV
+    ? 'La versión local no tiene DATABASE_URL. Ejecuta scripts/configure-local-knowledge.ps1 y reinicia el backend.'
+    : error
 
   function openItem(item: Item) { setSelected(item); setDraft({ ...item }); setEditing(false); setError('') }
   function closeSource() { if (sourceRef.current) URL.revokeObjectURL(sourceRef.current); sourceRef.current = ''; setSourceUrl('') }
@@ -142,13 +145,14 @@ export default function KnowledgeCentrePage() {
   return <div className="knowledge-page">
     <div className="page-heading"><div><div className="eyebrow"><BookOpen size={15} /> AGENTE 05 · SIAC IA</div><h1>Centro de Conocimiento Inteligente</h1><p>Consulta fuentes, explora competencias y practica con casos ficticios. Toda orientación requiere revisión humana.</p></div><span className="knowledge-badge"><ShieldCheck size={15} /> Fuentes trazables</span></div>
     {PAGES_DEMO && <div className="info-banner" role="status">El Agente 05 requiere el servidor de SIAC IA. Esta vista de GitHub Pages no procesa documentos.</div>}
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <div className="error-banner" role="alert">{displayError}</div>}
     {notice && <div className="pdf-success" role="status">{notice}</div>}
     {loading && <div className="loading">Cargando conocimiento…</div>}
     {!loading && !PAGES_DEMO && <>
       <div className="knowledge-search"><Search size={19} /><input aria-label="Buscar conocimiento" placeholder="Buscar dependencia, entidad, servicio, competencia o sinónimo…" value={query} onChange={event => setQuery(event.target.value)} maxLength={250} />{query && <button type="button" onClick={() => setQuery('')} aria-label="Limpiar búsqueda"><X size={16} /></button>}</div>
       <div className="knowledge-tabs" role="tablist" aria-label="Secciones del Agente 05">{tabs.map(option => <button key={option.id} role="tab" aria-selected={tab === option.id} className={tab === option.id ? 'active' : ''} onClick={() => setTab(option.id)}>{option.label}</button>)}</div>
-      {tab === 'overview' && <>
+      {tab === 'overview' && !summary && <section className="panel knowledge-list"><h3>Conexión pendiente</h3><p>Los indicadores aparecerán cuando el Agente 05 pueda consultar PostgreSQL.</p></section>}
+      {tab === 'overview' && summary && <>
         <div className="knowledge-stats">{([['Dependencias', summary?.counts.dependencies], ['Entidades', summary?.counts.entities], ['Reglas', summary?.counts.rules], ['Pendientes', summary?.counts.pending], ['No vigentes', summary?.counts.no_vigente], ['Favoritos', summary?.counts.favorites]] as const).map(([label, count]) => <div className="panel" key={label}><span>{label}</span><strong>{count ?? 0}</strong></div>)}</div>
         <div className="knowledge-overview-grid"><section className="panel"><h3>Accesos rápidos</h3><p>Explora los datos extraídos de los tres documentos.</p><div className="knowledge-quick">{tabs.filter(option => ['dependency', 'entity', 'rule', 'simulator', 'academy', 'library'].includes(option.id)).map(option => <button key={option.id} onClick={() => setTab(option.id)}>{option.label}<ChevronRight size={16} /></button>)}</div></section><section className="panel"><h3>Progreso de aprendizaje</h3><p>{correctIds.size} de {academy?.questions.length || 0} preguntas respondidas correctamente.</p><div className="knowledge-progress"><span style={{ width: `${(correctIds.size / Math.max(academy?.questions.length || 1, 1)) * 100}%` }} /></div><button className="knowledge-link" onClick={() => setTab('academy')}>Abrir Academia SIAC <ChevronRight size={16} /></button><h3>Favoritos</h3>{items.filter(item => item.favorite).length ? items.filter(item => item.favorite).slice(0, 4).map(item => <button className="knowledge-link" key={item.id} onClick={() => openItem(item)}>{item.title}</button>) : <p>Aún no tienes favoritos.</p>}</section></div>
         {!items.length && <div className="info-banner">La biblioteca está vacía. {summary?.admin ? 'Abre Biblioteca e importa matrix.pdf, entidad.pdf y tips.pdf.' : 'Solicita al administrador que importe los documentos.'}</div>}

@@ -12,6 +12,16 @@ En la versión de `entidad.pdf` revisada para esta entrega, dos entidades aparec
 4. Usa la búsqueda para localizar términos con o sin tilde. El simulador muestra alternativas y preguntas de verificación, sin asignar ni cerrar peticiones.
 5. En **Academia**, responde preguntas basadas en las fuentes; los intentos y el progreso se guardan por usuario.
 
+## Si aparece «El Agente 05 requiere PostgreSQL» en localhost
+
+La versión local necesita su propia `DATABASE_URL`. La conexión configurada en FastAPI Cloud no se copia automáticamente al equipo. Ejecuta en PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File 'C:\PROYECTOS ALEXANDER\SIGMA\scripts\configure-local-knowledge.ps1'
+```
+
+Pega la **Connection String** completa desde Neon cuando se solicite; no la compartas en el chat. El script comprueba la conexión con validación TLS antes de guardar la URL en `backend/.env`, que está excluido de Git. Reinicia el backend y actualiza la página local. Si solo necesitas usar la plataforma publicada, entra directamente en `https://sigma-ai.fastapicloud.dev/`.
+
 La persona administradora se define con `SIAC_KNOWLEDGE_ADMIN_USERNAME`. Solo esa cuenta puede importar, abrir originales, editar o cambiar estados. Otros usuarios autenticados pueden consultar registros, practicar y guardar favoritos. Las ediciones se registran con autor, estado previo y nuevo. La autenticación de las rutas usa la sesión existente.
 
 Los originales **no deben añadirse al repositorio**. La carpeta temporal `backend/app/knowledge_seed/` está ignorada por Git y permite la importación inicial al desplegar. Después de verificar la importación en Neon, elimina las copias temporales de esa carpeta; los originales permanecen en la base de datos y accesibles solo desde la ruta protegida.
