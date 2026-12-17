@@ -1,4 +1,3 @@
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -8,13 +7,6 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.agents.deadlines.rules import (
-    RULES,
-    RULES_VERSION,
-    SOURCE,
-    business_days_remaining,
-    calculate_deadline,
-)
 from app.agents.knowledge.store import documents as knowledge_documents
 from app.agents.knowledge.store import import_document as import_knowledge_document
 from app.agents.knowledge.store import migrate as migrate_knowledge
@@ -53,35 +45,11 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-class ClassifyRequest(BaseModel):
-    text: str = Field(min_length=15, max_length=10000)
-
-
-class DeadlineRequest(BaseModel):
-    received: date
-    type: str
-    holidays: list[date] = Field(default_factory=list, max_length=100)
-    today: date | None = None
-
-
-class QualityRequest(BaseModel):
-    petition: str = Field(min_length=10, max_length=10000)
-    response: str = Field(min_length=10, max_length=10000)
-
-
-class AnalyticsRequest(BaseModel):
-    rows: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
-
-
 class KnowledgeRequest(BaseModel):
     question: str = Field(min_length=5, max_length=1000)
 
 
 AGENTS = [
-    {"id": "classify", "name": "Agente 01 · Clasificación", "description": "Clasificación sugerida", "status": "Simulación"},
-    {"id": "deadlines", "name": "Agente 02 · Vencimientos", "description": "Cálculo determinista de plazos", "status": "Operativo"},
-    {"id": "quality", "name": "Agente 03 · Calidad", "description": "Revisión orientativa", "status": "Simulación"},
-    {"id": "analytics", "name": "Agente 04 · Análisis", "description": "Análisis de datos de prueba", "status": "Demostración"},
     {"id": "knowledge", "name": "Agente 05 · Conocimiento", "description": "Centro de conocimiento documental", "status": "Pendiente de validación"},
 ]
 
@@ -149,44 +117,6 @@ async def dashboard() -> dict[str, Any]:
         "by_status": [{"name": "Pendientes", "value": 24}, {"name": "En trámite", "value": 38}, {"name": "Resueltas", "value": 66}],
         "activity": ["Petición DEMO-0128 registrada", "Respuesta DEMO-0104 revisada", "Alerta DEMO-0092 próxima a vencer"],
     }
-
-
-@app.post("/api/v1/agents/classify", dependencies=[Depends(require_user)])
-async def classify(body: ClassifyRequest) -> dict[str, Any]:
-    text = body.text.lower()
-    keywords = [("CONSULTA", ["concepto", "orientación", "consulta"]), ("COPIA", ["copia", "copias"]), ("INFORMACION", ["información", "documento", "datos"]), ("QUEJA", ["queja", "funcionario"]), ("RECLAMO", ["reclamo", "servicio"]), ("SUGERENCIA", ["sugerencia", "propongo"]), ("FELICITACION", ["felicitación", "agradezco"])]
-    rule = next((key for key, words in keywords if any(word in text for word in words)), "GENERAL")
-    name, days = RULES[rule]
-    return {"demo": True, "type": rule, "label": name, "subject": body.text[:90], "summary": body.text[:240], "priority": "Revisión humana requerida", "suggested_area": "Sin evidencia suficiente para sugerir dependencia", "days": days, "reason": "Sugerencia por palabras clave; confirma tipología y competencia manualmente.", "source": SOURCE, "human_validation_required": True}
-
-
-@app.post("/api/v1/agents/deadlines", dependencies=[Depends(require_user)])
-async def deadlines(body: DeadlineRequest) -> dict[str, Any]:
-    if body.type not in RULES:
-        raise HTTPException(422, "Tipología no configurada")
-    name, days = RULES[body.type]
-    holidays = set(body.holidays)
-    due = calculate_deadline(body.received, days, holidays)
-    today = body.today or date.today()
-    remaining = business_days_remaining(today, due, holidays)
-    return {"type": body.type, "label": name, "business_days": days, "received": body.received, "due": due, "remaining_business_days": remaining, "status": "Vencida" if remaining < 0 else "Próxima a vencer" if remaining <= 3 else "En plazo", "rules_version": RULES_VERSION, "source": SOURCE, "holidays_configured": len(holidays), "notice": "Resultado orientativo. Confirma festivos aplicables y validación institucional."}
-
-
-@app.post("/api/v1/agents/quality", dependencies=[Depends(require_user)])
-async def quality(body: QualityRequest) -> dict[str, Any]:
-    return {"demo": True, "orientative": True, "criteria": [{"name": "Oportunidad", "result": "No verificable sin fechas y evidencia"}, {"name": "Claridad", "result": "Revisión humana requerida"}, {"name": "Coherencia", "result": "Comparar petición y borrador manualmente"}, {"name": "Calidez", "result": "Revisión humana requerida"}, {"name": "Manejo del sistema", "result": "No verificable sin trazabilidad"}], "suggestions": ["Verifica que cada solicitud tenga respuesta expresa.", "Usa lenguaje claro y una despedida respetuosa."], "source": "PCD-ATC-003 v2, numeral 3.2.4 (pp. 4-5)", "sent": False}
-
-
-@app.post("/api/v1/agents/analytics", dependencies=[Depends(require_user)])
-async def analytics(body: AnalyticsRequest) -> dict[str, Any]:
-    if not body.rows:
-        return {"demo": True, "total": 0, "missing": 0, "duplicates": 0, "by_status": {}, "preview": []}
-    normalized = [tuple(sorted((key, str(value)) for key, value in row.items())) for row in body.rows]
-    statuses: dict[str, int] = {}
-    for row in body.rows:
-        state = str(row.get("estado", "Sin estado"))
-        statuses[state] = statuses.get(state, 0) + 1
-    return {"demo": True, "total": len(body.rows), "missing": sum(value in (None, "") for row in body.rows for value in row.values()), "duplicates": len(normalized) - len(set(normalized)), "by_status": statuses, "preview": body.rows[:10]}
 
 
 @app.post("/api/v1/agents/knowledge", dependencies=[Depends(require_user)])

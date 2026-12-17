@@ -2,7 +2,7 @@
 
 La interfaz está en `front`. `npm run build:pages` compila con Vite en `front/dist`, usando la ruta base `/SIGMA/`. La publicación automática está en `.github/workflows/pages.yml` y se ejecuta al subir cambios a `main`.
 
-GitHub Pages solo aloja archivos estáticos. Esta versión pública permite recorrer la interfaz y el panel con datos ficticios. El login real, los cinco agentes, las herramientas PDF y las conversiones Office requieren el backend FastAPI y no están habilitados en Pages. No subas documentos reales para probar la demostración.
+GitHub Pages solo aloja archivos estáticos. Esta versión pública permite recorrer la interfaz y el panel con datos ficticios. El login real, el Agente 05, las herramientas PDF y las conversiones Office requieren el backend FastAPI y no están habilitados en Pages. No subas documentos reales para probar la demostración.
 
 ## Primera publicación
 

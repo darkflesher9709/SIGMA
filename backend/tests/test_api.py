@@ -5,11 +5,11 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 
 from app.core.config import Settings
-from app.main import DeadlineRequest, LoginRequest, deadlines, favicon, home, login
+from app.main import LoginRequest, app, favicon, home, login
 from app.security.auth import hash_password, require_user
 
 
-def test_login_and_protected_deadline(monkeypatch):
+def test_login_and_protected_session(monkeypatch):
     import app.core.config as config_module
     import app.main as main_module
     import app.security.auth as auth_module
@@ -29,8 +29,13 @@ def test_login_and_protected_deadline(monkeypatch):
     with pytest.raises(HTTPException) as malformed:
         complete(require_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials="malformed.token")))
     assert malformed.value.status_code == 401
-    deadline = complete(deadlines(DeadlineRequest(type="INFORMACION", received="2026-12-04", today="2026-12-04", holidays=["2026-12-08"])))
-    assert str(deadline["due"]) == "2026-12-21"
+
+
+def test_retired_agent_routes_are_not_published():
+    paths = app.openapi()["paths"]
+    for name in ("classify", "deadlines", "quality", "analytics"):
+        assert f"/api/v1/agents/{name}" not in paths
+    assert "/api/v1/agent05/dashboard" in paths
 
 
 def complete(coroutine):

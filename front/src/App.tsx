@@ -1,21 +1,16 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, BarChart3, BookOpen, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, CircleUserRound, ClipboardCheck, FileSearch, Files, LayoutDashboard, LogOut, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
+import { Activity, ArrowRight, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, CircleUserRound, Files, LayoutDashboard, LogOut, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { request } from './services/api'
 import PdfToolsPage from './pages/PdfToolsPage'
 import KnowledgeCentrePage from './pages/KnowledgeCentrePage'
 import { HOSTED_DEMO, PAGES_DEMO } from './pages-mode'
 
-type Json = Record<string, unknown>
 type Dashboard = { demo: boolean; counts: Record<string, number>; compliance: number; by_type: { name: string; value: number }[]; by_status: { name: string; value: number }[]; activity: string[] }
 const PAGES_DASHBOARD: Dashboard = { demo: true, counts: { total: 128, pending: 24, in_progress: 38, resolved: 66, due_soon: 8, overdue: 2 }, compliance: 82, by_type: [{ name: 'Información', value: 38 }, { name: 'Queja', value: 25 }, { name: 'Consulta', value: 32 }, { name: 'Otras', value: 33 }], by_status: [{ name: 'Pendientes', value: 24 }, { name: 'En trámite', value: 38 }, { name: 'Resueltas', value: 66 }], activity: ['Datos de muestra para explorar la interfaz', 'Sin conexión a un backend'] }
 const NAV = [
   { to: '/', label: 'Panel general', icon: LayoutDashboard },
-  { to: '/classify', label: 'Clasificación', agent: '01', icon: FileSearch },
-  { to: '/deadlines', label: 'Vencimientos', agent: '02', icon: CalendarClock },
-  { to: '/quality', label: 'Calidad', agent: '03', icon: ClipboardCheck },
-  { to: '/analytics', label: 'Análisis', agent: '04', icon: BarChart3 },
   { to: '/knowledge', label: 'Conocimiento', agent: '05', icon: BookOpen },
   { to: '/pdf-tools', label: 'Herramientas PDF', icon: Files },
 ]
@@ -23,12 +18,6 @@ const COLLEAGUES = [
   { to: '/camilo', name: 'Camilo Pinzón' },
   { to: '/vayolet', name: 'Vayolet Rodríguez' },
   { to: '/andres', name: 'Andrés Villamil' },
-]
-const TYPES = [
-  ['NNA', 'Niños, niñas y adolescentes'], ['GENERAL', 'Interés general'], ['PARTICULAR', 'Interés particular'],
-  ['QUEJA', 'Queja'], ['RECLAMO', 'Reclamo'], ['SUGERENCIA', 'Sugerencia'], ['DENUNCIA', 'Denuncia'],
-  ['FELICITACION', 'Felicitación'], ['INFORMACION', 'Acceso a información'], ['COPIA', 'Solicitud de copia'],
-  ['CONSULTA', 'Consulta'], ['TRASLADO', 'Traslado por no competencia'],
 ]
 const COLORS = ['#38bdf8', '#6366f1', '#34d399', '#fbbf24', '#fb7185']
 
@@ -90,8 +79,8 @@ function DashboardPage({ name }: { name: string }) {
     ['Total de peticiones', 'total', 'neutral'], ['Pendientes', 'pending', 'amber'], ['En trámite', 'in_progress', 'blue'],
     ['Resueltas', 'resolved', 'green'], ['Próximas a vencer', 'due_soon', 'amber'], ['Vencidas', 'overdue', 'red'],
   ] as const
-  return <><PageHeading eyebrow="VISTA GENERAL" title="Panel de control" description="Una visión clara del trabajo y los agentes en un solo lugar." icon={LayoutDashboard} />
-    <div className="welcome-banner"><div><span>ESPACIO DE TRABAJO · SIAC IA</span><h2>{PAGES_DEMO ? 'Bienvenido a la demostración 👋' : `Bienvenido, ${name.split(' ')[0] || 'usuario'} 👋`}</h2><p>{PAGES_DEMO ? 'Explora el diseño con datos ficticios. Las operaciones requieren el servidor de SIAC IA.' : 'Tu centro de operaciones está listo. Explora los agentes y prueba los flujos con datos ficticios.'}</p></div><div className="banner-sigma">S</div></div>
+  return <><PageHeading eyebrow="VISTA GENERAL" title="Panel de control" description="Una visión clara del trabajo en un solo lugar." icon={LayoutDashboard} />
+    <div className="welcome-banner"><div><span>ESPACIO DE TRABAJO · SIAC IA</span><h2>{PAGES_DEMO ? 'Bienvenido a la demostración 👋' : `Bienvenido, ${name.split(' ')[0] || 'usuario'} 👋`}</h2><p>{PAGES_DEMO ? 'Explora el diseño con datos ficticios. Las operaciones requieren el servidor de SIAC IA.' : 'Tu centro de operaciones está listo. Explora el Agente 05 y las herramientas disponibles con datos ficticios.'}</p></div><div className="banner-sigma">S</div></div>
     {error && <div className="error-banner">{error}. Comprueba que el backend esté iniciado.</div>}
     {data ? <><div className="metrics-grid">{cards.map(([label, key, tone]) => <div className="metric-card" key={key}><div className={`metric-symbol ${tone}`}><Activity size={19} /></div><span>{label}</span><strong>{data.counts[key]}</strong><small>Registro de ejemplo</small></div>)}</div>
       <div className="charts-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>Peticiones por tipología</h3><p>Distribución de registros simulados</p></div><BarChart3 size={20} /></div><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data.by_type}><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38bdf8" stopOpacity={0.35}/><stop offset="100%" stopColor="#38bdf8" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" strokeDasharray="3 5" vertical={false}/><XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={{ background: '#17243a', border: '1px solid #334155', borderRadius: 12, color: '#fff' }}/><Area type="monotone" dataKey="value" stroke="#38bdf8" strokeWidth={3} fill="url(#area)" /></AreaChart></ResponsiveContainer></div></section>
@@ -100,31 +89,6 @@ function DashboardPage({ name }: { name: string }) {
   </>
 }
 
-function AgentForm({ title, subtitle, children, onSubmit, busy, result, error }: { title: string; subtitle: string; children: React.ReactNode; onSubmit: (e: FormEvent) => void; busy: boolean; result: Json | null; error: string }) {
-  return <div className="agent-grid"><section className="panel form-panel"><div className="panel-head"><div><h3>{title}</h3><p>{subtitle}</p></div></div><form onSubmit={onSubmit}>{children}{PAGES_DEMO && <div className="info-banner">Esta vista es una muestra pública. Ejecutar el agente requiere el backend privado.</div>}<button className="primary-button" disabled={busy || PAGES_DEMO}>{busy ? 'Procesando…' : 'Ejecutar análisis'} <ArrowRight size={17} /></button></form></section><section className="panel result-panel"><div className="panel-head"><div><h3>Resultado</h3><p>La salida se muestra aquí</p></div><Sparkles size={19} /></div>{error && <div className="error-banner">{error}</div>}{result ? <Result data={result} /> : <div className="empty-result"><div><Sparkles size={26} /></div><strong>{PAGES_DEMO ? 'Requiere servidor' : 'Listo para comenzar'}</strong><p>{PAGES_DEMO ? 'Los resultados se generan en la versión completa con backend.' : 'Completa los campos y ejecuta el agente para ver el resultado.'}</p></div>}</section></div>
-}
-
-function Result({ data }: { data: Json }) {
-  const hidden = new Set(['demo', 'orientative', 'sent'])
-  const labels: Record<string, string> = { type: 'Código de tipología', label: 'Tipología', subject: 'Asunto', summary: 'Resumen', priority: 'Prioridad', suggested_area: 'Dependencia', days: 'Plazo en días hábiles', reason: 'Justificación', source: 'Referencia', human_validation_required: 'Validación humana', received: 'Fecha de recepción', due: 'Fecha de vencimiento', remaining_business_days: 'Días hábiles restantes', status: 'Estado', rules_version: 'Versión de reglas', holidays_configured: 'Festivos configurados', notice: 'Aviso', criteria: 'Criterios', suggestions: 'Sugerencias', total: 'Total de registros', missing: 'Datos faltantes', duplicates: 'Duplicados', by_status: 'Por estado', preview: 'Vista previa', answer: 'Respuesta', reference: 'Referencia documental', kind: 'Tipo de respuesta', source_file: 'Documento' }
-  return <div className="result-list">{data.demo === true && <span className="result-tag">RESPUESTA SIMULADA</span>}{Object.entries(data).filter(([key]) => !hidden.has(key)).map(([key, value]) => <div className="result-item" key={key}><span>{labels[key] || key}</span><div>{typeof value === 'object' ? <pre>{JSON.stringify(value, null, 2)}</pre> : String(value)}</div></div>)}<p className="result-warning">Revisa y valida toda interpretación antes de usarla en un trámite.</p></div>
-}
-
-function useAgent(path: string) {
-  const [busy, setBusy] = useState(false); const [result, setResult] = useState<Json | null>(null); const [error, setError] = useState('')
-  async function run(body: unknown) { setBusy(true); setError(''); try { setResult(await request<Json>(`/agents/${path}`, 'POST', body)) } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) } }
-  return { busy, result, error, run }
-}
-
-function ClassifyPage() { const [text, setText] = useState(''); const a = useAgent('classify'); return <><PageHeading eyebrow="AGENTE 01 / CLASIFICACIÓN" title="Clasificación de peticiones" description="Obtén una sugerencia inicial de tipología y plazo. Confirma siempre el resultado." icon={FileSearch} /><AgentForm title="Nueva clasificación" subtitle="Escribe una petición ficticia para probar el flujo." onSubmit={e => { e.preventDefault(); void a.run({ text }) }} {...a}><label htmlFor="petition">Texto de la petición</label><textarea id="petition" minLength={15} maxLength={10000} rows={9} value={text} onChange={e => setText(e.target.value)} placeholder="Ejemplo: Solicito información sobre los servicios disponibles…" required/><small className="field-help">No ingreses información personal real.</small></AgentForm></> }
-
-function DeadlinesPage() { const [type, setType] = useState('GENERAL'); const [received, setReceived] = useState(new Date().toISOString().slice(0, 10)); const [holidays, setHolidays] = useState(''); const a = useAgent('deadlines'); return <><PageHeading eyebrow="AGENTE 02 / VENCIMIENTOS" title="Control de vencimientos" description="Calcula fechas mediante reglas verificables y festivos que tú configuras." icon={CalendarClock} /><AgentForm title="Calcular plazo" subtitle="Reglas PCD-ATC-003 v2 · 18 de junio de 2025" onSubmit={e => { e.preventDefault(); void a.run({ type, received, holidays: holidays.split(/[\s,;]+/).filter(Boolean) }) }} {...a}><label htmlFor="type">Tipología</label><select id="type" value={type} onChange={e => setType(e.target.value)}>{TYPES.map(([code, label]) => <option value={code} key={code}>{label}</option>)}</select><label htmlFor="received">Fecha de recepción</label><input id="received" type="date" value={received} onChange={e => setReceived(e.target.value)} required/><label htmlFor="holidays">Festivos aplicables</label><textarea id="holidays" rows={3} value={holidays} onChange={e => setHolidays(e.target.value)} placeholder="AAAA-MM-DD, AAAA-MM-DD"/><small className="field-help">Separa las fechas con comas. Verifica el calendario de festivos antes de usar el cálculo.</small><div className="info-banner">Aclaración y ampliación: regla pendiente de validación institucional.</div></AgentForm></> }
-
-function QualityPage() { const [petition, setPetition] = useState(''); const [response, setResponse] = useState(''); const a = useAgent('quality'); return <><PageHeading eyebrow="AGENTE 03 / CALIDAD" title="Calidad de respuestas" description="Una guía de revisión de cinco criterios. La evaluación final corresponde a una persona." icon={ClipboardCheck} /><AgentForm title="Revisar borrador" subtitle="Usa exclusivamente contenido de ejemplo." onSubmit={e => { e.preventDefault(); void a.run({ petition, response }) }} {...a}><label htmlFor="original">Petición original</label><textarea id="original" rows={5} minLength={10} value={petition} onChange={e => setPetition(e.target.value)} placeholder="Describe una petición ficticia…" required/><label htmlFor="response">Borrador de respuesta</label><textarea id="response" rows={5} minLength={10} value={response} onChange={e => setResponse(e.target.value)} placeholder="Escribe una respuesta de prueba…" required/></AgentForm></> }
-
-const sampleRows = [{ id: 'DEMO-001', estado: 'Pendiente', tipologia: 'Información' }, { id: 'DEMO-002', estado: 'En trámite', tipologia: 'Queja' }, { id: 'DEMO-003', estado: 'Resuelta', tipologia: 'Consulta' }, { id: 'DEMO-003', estado: 'Resuelta', tipologia: 'Consulta' }]
-function AnalyticsPage() { const [raw, setRaw] = useState(JSON.stringify(sampleRows, null, 2)); const a = useAgent('analytics'); function submit(e: FormEvent) { e.preventDefault(); try { const rows: unknown = JSON.parse(raw); if (!Array.isArray(rows)) throw new Error('Ingresa una lista JSON de registros.'); void a.run({ rows }) } catch (cause) { alert((cause as Error).message) } } return <><PageHeading eyebrow="AGENTE 04 / ANÁLISIS" title="Análisis administrativo" description="Explora indicadores, duplicados y datos faltantes con registros sintéticos." icon={BarChart3} /><AgentForm title="Datos de prueba" subtitle="Edita la lista JSON de ejemplo para explorar resultados." onSubmit={submit} {...a}><label htmlFor="data">Registros ficticios (JSON)</label><textarea id="data" className="code-input" rows={13} value={raw} onChange={e => setRaw(e.target.value)} required/><small className="field-help">La carga de Excel y CSV se incorporará en una fase posterior.</small></AgentForm></> }
-
 export default function App() {
   const [name, setName] = useState(PAGES_DEMO ? 'Visitante' : sessionStorage.getItem('sigma_token') ? sessionStorage.getItem('sigma_name') || 'Usuario' : '')
   const [message, setMessage] = useState('')
@@ -132,5 +96,5 @@ export default function App() {
   function onLogin(value: string) { setName(value); setMessage(`${value} ingresó`); navigate('/'); setTimeout(() => setMessage(''), 5000) }
   function logout() { sessionStorage.removeItem('sigma_token'); sessionStorage.removeItem('sigma_name'); setName(''); navigate('/') }
   if (!name) return <Login onLogin={onLogin} />
-  return <Shell name={name} onLogout={logout}>{PAGES_DEMO && <div className="info-banner" role="status">Demostración pública con datos ficticios. El login, los agentes y el procesamiento PDF requieren el servidor de SIAC IA.</div>}{message && <div className="toast" role="status"><CheckCircle2 size={18} /> {message}<button onClick={() => setMessage('')} aria-label="Cerrar mensaje"><X size={16}/></button></div>}<Routes><Route path="/" element={<DashboardPage name={name}/>}/><Route path="/classify" element={<ClassifyPage/>}/><Route path="/deadlines" element={<DeadlinesPage/>}/><Route path="/quality" element={<QualityPage/>}/><Route path="/analytics" element={<AnalyticsPage/>}/><Route path="/knowledge" element={<KnowledgeCentrePage/>}/><Route path="/pdf-tools" element={<PdfToolsPage/>}/>{COLLEAGUES.map(person => <Route key={person.to} path={person.to} element={<ColleaguePage name={person.name}/>} />)}<Route path="*" element={<Navigate to="/" replace/>}/></Routes></Shell>
+  return <Shell name={name} onLogout={logout}>{PAGES_DEMO && <div className="info-banner" role="status">Demostración pública con datos ficticios. El inicio de sesión, el Agente 05 y el procesamiento PDF requieren el servidor de SIAC IA.</div>}{message && <div className="toast" role="status"><CheckCircle2 size={18} /> {message}<button onClick={() => setMessage('')} aria-label="Cerrar mensaje"><X size={16}/></button></div>}<Routes><Route path="/" element={<DashboardPage name={name}/>}/><Route path="/knowledge" element={<KnowledgeCentrePage/>}/><Route path="/pdf-tools" element={<PdfToolsPage/>}/>{COLLEAGUES.map(person => <Route key={person.to} path={person.to} element={<ColleaguePage name={person.name}/>} />)}<Route path="*" element={<Navigate to="/" replace/>}/></Routes></Shell>
 }

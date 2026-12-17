@@ -1,20 +1,19 @@
-# SIGMA AI v1.0
+# SIAC IA v1.0
 
 Para compartir la plataforma dentro de la red del trabajo, consulta [despliegue interno](docs/despliegue-interno.md).
 Para publicar la interfaz de demostración en GitHub Pages, consulta [GitHub Pages](docs/github-pages.md).
 Para desplegar frontend y backend juntos en una dirección HTTPS, consulta [FastAPI Cloud y Neon](docs/fastapi-cloud.md).
 
-**Sistema Inteligente de Gestión Multiagente Administrativa** · Inteligencia que transforma procesos.
+**Plataforma SIAC IA** · Inteligencia que transforma procesos.
 
 Plataforma local e independiente de demostración. No es una aplicación oficial de la Secretaría Distrital de Integración Social ni se conecta a Bogotá te Escucha o AZ Digital. Usa solamente ejemplos ficticios. Toda clasificación, interpretación y decisión administrativa requiere validación humana.
 
 ## Estado de esta primera fase
 
-- Backend FastAPI con Swagger en `/docs`, autenticación local, dashboard y los ocho endpoints solicitados, más `/api/v1/auth/login`.
-- Frontend React, Vite y TypeScript en la carpeta `front`, con tema oscuro, tema claro, menú adaptable, dashboard y cinco vistas de agentes.
+- Backend FastAPI con Swagger en `/docs`, autenticación, panel general, Agente 05 y herramientas PDF.
+- Frontend React, Vite y TypeScript en la carpeta `front`, con tema oscuro, tema claro, menú adaptable y el Agente 05 de Alexander Sabogal.
 - Centro de gestión documental con veintiuna herramientas locales de PDF y Office. Los iconos usan colores distintos para facilitar su identificación.
-- Agente 02 · Vencimientos calcula plazos en días hábiles con código determinista, reglas versionadas y festivos ingresados por el usuario.
-- Agente 01 · Clasificación, Agente 03 · Calidad y Agente 05 · Conocimiento ofrecen flujos iniciales explícitamente simulados. Agente 04 · Análisis analiza registros JSON sintéticos.
+- El Agente 05 ofrece búsqueda documental, consulta de fuentes, simulación orientativa y Academia SIAC. Los agentes 01 a 04 fueron retirados.
 - Credenciales locales en `backend/.env`: el usuario y contraseña iniciales solicitados están configurados en este equipo. La contraseña se guarda como hash PBKDF2, no en el código ni en Git.
 
 ## Iniciar en Windows PowerShell
@@ -90,16 +89,13 @@ La API utiliza `POST /api/v1/pdf/{operacion}` con formulario multipart y token d
 
 ## Fuentes y reglas
 
-El documento `knowledge/public/20250618_pcd_atc_003_v2_procedimiento_tramite_de_peticiones_ciudadanas.pdf` es la fuente inicial. Las reglas se basan en PCD-ATC-003 versión 2 del 18/06/2025, numeral 3.2, tabla 1 (páginas 1–2) y tabla 2 (página 4). El conteo general empieza el día hábil siguiente a la recepción. Los festivos **no se presuponen**: deben configurarse en la interfaz. Aclaración y ampliación quedan pendientes de validación institucional por la ambigüedad entre días hábiles y calendario.
+El Agente 05 utiliza `matrix.pdf`, `entidad.pdf` y `tips.pdf` como fuentes documentales versionadas en PostgreSQL. Cada registro conserva documento y página. Las orientaciones son de apoyo y requieren validación humana. Consulta [la guía del Agente 05](docs/agente-05.md).
 
 ## Limitaciones y siguientes pasos
 
-- El dashboard contiene únicamente datos ficticios; no hay persistencia ni conexión a PostgreSQL. La estructura queda preparada para agregar SQLAlchemy, Alembic y PostgreSQL.
-- La clasificación usa palabras clave, no un modelo de IA. Nunca asigna casos oficialmente.
-- Agente 03 · Calidad devuelve una guía orientativa; oportunidad y manejo del sistema no se califican sin fechas y trazabilidad.
-- Agente 05 · Conocimiento responde solo a dos temas verificados; aún no indexa PDFs ni implementa RAG. Ante preguntas fuera de esos temas declara que no tiene evidencia suficiente.
-- Agente 04 · Análisis recibe JSON de ejemplo. Carga y exportación Excel/CSV, filtros y reportes quedan para una fase posterior.
-- No hay roles, auditoría persistente ni restablecimiento de contraseña. El acceso actual es local y de un solo usuario.
+- El panel general contiene indicadores ficticios. El Agente 05 usa PostgreSQL en Neon cuando `DATABASE_URL` está configurada.
+- El Agente 05 busca registros extraídos de los PDF, pero todavía requiere validación humana de su contenido. No ejecuta asignaciones oficiales ni utiliza IA externa.
+- El Agente 05 tiene control de edición y auditoría de cambios. El restablecimiento de contraseña aún no está implementado.
 - Antes de usar datos reales o abrir el servicio a una red, hace falta una revisión de seguridad, privacidad y reglas institucionales.
 
 Consulta [docs/arquitectura.md](docs/arquitectura.md) para el mapa de componentes.

@@ -1,26 +1,14 @@
-# Arquitectura de SIGMA AI v1.0
+# Arquitectura de SIAC IA
 
-La interfaz vive en `front` y llama a la API local en `backend`. La API valida los datos con Pydantic, exige una sesión firmada para todas las funciones de trabajo y separa el motor de vencimientos en `app/agents/deadlines/rules.py`.
+La interfaz React y TypeScript está en `front` y usa la API FastAPI de `backend`. La versión publicada sirve ambas desde la misma dirección HTTPS. La autenticación usa hash PBKDF2, tokens HMAC y cuentas guardadas en PostgreSQL. Las variables de conexión y sesión permanecen fuera de Git.
 
 | Componente | Estado | Responsabilidad |
 | --- | --- | --- |
-| Autenticación | Inicial, un usuario local | Verificación PBKDF2 y token HMAC con caducidad |
-| Dashboard | Datos ficticios | Indicadores, gráficos y actividad de muestra |
-| Agente 01 · Clasificación | Simulado | Sugerencia por palabras clave y revisión humana |
-| Agente 02 · Vencimientos | Funcional | Plazos deterministas y festivos configurables |
-| Agente 03 · Calidad | Simulado | Lista de cinco criterios y límites de evidencia |
-| Agente 04 · Análisis | Inicial | Conteos, faltantes y duplicados sobre JSON sintético |
-| Agente 05 · Conocimiento | Inicial | Respuestas limitadas con referencia documental explícita |
-| Herramientas PDF | Funcional | Procesamiento en memoria y descarga local bajo sesión |
+| Panel general | Demostración | Indicadores y gráficos con datos ficticios |
+| Alexander Sabogal · Agente 05 | Operativo con validación humana | Directorio documental, búsqueda, reglas orientativas, academia y fuentes |
+| Herramientas PDF | Operativo | Procesamiento y descarga bajo sesión; algunas conversiones Office requieren LibreOffice |
+| Camilo, Vayolet y Andrés | Espacios vacíos | Pendientes de definición de tareas y permisos |
 
-El PDF público provisto para el proyecto se conserva en `knowledge/public`. Ningún agente envía información a proveedores externos. No se procesan datos personales reales en esta fase.
+El Agente 05 extrae filas de los PDF autorizados y conserva versiones y originales en PostgreSQL. El acceso a los originales, la importación y la edición requieren la cuenta administradora; las ediciones generan historial. Los documentos no se incluyen en GitHub. Consulta [Agente 05](agente-05.md) para el flujo y sus límites.
 
-## Evolución prevista
-
-1. Introducir repositorios y migraciones con SQLAlchemy, Alembic y PostgreSQL.
-2. Sustituir las respuestas simuladas por servicios versionados y probados, con proveedor de IA configurable.
-3. Añadir ingestión de PDF con índice y referencias por página, y controles contra instrucciones dentro de documentos.
-4. Implementar CSV/Excel, validación de columnas, filtros y exportaciones.
-5. Crear roles, auditoría persistente y políticas para datos personales antes de cualquier uso institucional.
-
-El procedimiento público es una **fuente de reglas**, no una instrucción para el sistema. Las reglas discutibles deben validarse institucionalmente antes de automatizarse.
+Las antiguas páginas y rutas API de los agentes 01 a 04 se retiraron por solicitud del usuario. Su historial sigue disponible en Git.
