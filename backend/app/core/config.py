@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     sigma_users_file: str = ""
     sigma_serve_frontend: bool = False
     database_url: str = ""
+    siac_knowledge_admin_username: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

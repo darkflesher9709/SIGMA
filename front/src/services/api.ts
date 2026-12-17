@@ -3,7 +3,7 @@ import { PAGES_DEMO } from '../pages-mode'
 // In production, serve the frontend and API behind the same origin when possible.
 export const API = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000/api/v1' : '/api/v1')).replace(/\/$/, '')
 
-export async function request<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+export async function request<T>(path: string, method: 'GET' | 'POST' | 'PATCH' = 'GET', body?: unknown): Promise<T> {
   if (PAGES_DEMO) throw new Error('Esta función requiere el servidor de SIAC IA. GitHub Pages muestra solo la interfaz de demostración.')
   const token = sessionStorage.getItem('sigma_token')
   const response = await fetch(`${API}${path}`, {

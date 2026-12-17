@@ -25,5 +25,6 @@ users.json
 uploads/
 private/
 knowledge/private/
+backend/app/knowledge_seed/
 .tools/
 procedimiento-extraido.txt

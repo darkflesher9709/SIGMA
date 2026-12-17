@@ -15,6 +15,10 @@ from app.agents.deadlines.rules import (
     business_days_remaining,
     calculate_deadline,
 )
+from app.agents.knowledge.store import documents as knowledge_documents
+from app.agents.knowledge.store import import_document as import_knowledge_document
+from app.agents.knowledge.store import migrate as migrate_knowledge
+from app.api.agent05 import router as agent05_router
 from app.api.pdf_tools import router as pdf_tools_router
 from app.core.config import get_settings
 from app.repositories.accounts import connect as database_connect
@@ -25,12 +29,21 @@ settings = get_settings()
 backend_dist = Path(__file__).resolve().parent / "static"
 frontend_dist = backend_dist if (backend_dist / "index.html").is_file() else Path(__file__).resolve().parents[2] / "front" / "dist"
 app = FastAPI(title="SIAC IA v1.0", description="Plataforma independiente de demostración. No oficial.", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(pdf_tools_router)
+app.include_router(agent05_router)
 if settings.database_url:
     @app.on_event("startup")
     def initialize_database() -> None:
         migrate_database()
+        migrate_knowledge()
+        seed_dir = Path(__file__).resolve().parent / "knowledge_seed"
+        if seed_dir.is_dir():
+            imported = {item["slug"] for item in knowledge_documents() if item["is_current"]}
+            for filename in ("matrix.pdf", "entidad.pdf", "tips.pdf"):
+                source = seed_dir / filename
+                if source.is_file() and filename not in imported:
+                    import_knowledge_document(filename, source.read_bytes())
 if settings.sigma_serve_frontend and (frontend_dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="frontend-assets")
 
@@ -69,7 +82,7 @@ AGENTS = [
     {"id": "deadlines", "name": "Agente 02 · Vencimientos", "description": "Cálculo determinista de plazos", "status": "Operativo"},
     {"id": "quality", "name": "Agente 03 · Calidad", "description": "Revisión orientativa", "status": "Simulación"},
     {"id": "analytics", "name": "Agente 04 · Análisis", "description": "Análisis de datos de prueba", "status": "Demostración"},
-    {"id": "knowledge", "name": "Agente 05 · Conocimiento", "description": "Consulta documental guiada", "status": "Demostración"},
+    {"id": "knowledge", "name": "Agente 05 · Conocimiento", "description": "Centro de conocimiento documental", "status": "Pendiente de validación"},
 ]
 
 
@@ -100,6 +113,12 @@ def database_health() -> dict[str, str]:
     except Exception as exc:
         raise HTTPException(503, "Base de datos no disponible") from exc
     return {"status": "ok", "database": "postgresql"}
+
+
+@app.get("/api/v1/health/knowledge")
+def knowledge_health() -> dict[str, str]:
+    current = {item["slug"] for item in knowledge_documents() if item["is_current"]}
+    return {"status": "ready" if {"matrix.pdf", "entidad.pdf", "tips.pdf"} <= current else "waiting"}
 
 
 @app.post("/api/v1/auth/login")

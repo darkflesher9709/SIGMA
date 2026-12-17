@@ -29,7 +29,7 @@ build-backend = "setuptools.build_meta"
 include = ["app", "app.*"]
 
 [tool.setuptools.package-data]
-app = ["static/*", "static/assets/*"]
+app = ["static/*", "static/assets/*", "knowledge_seed/*.pdf"]
 
 [tool.fastapi]
 entrypoint = "app.main:app"
