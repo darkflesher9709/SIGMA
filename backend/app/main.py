@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app.agents.knowledge.store import current_matrix_imported
 from app.agents.knowledge.store import documents as knowledge_documents
 from app.agents.knowledge.store import import_document as import_knowledge_document
 from app.agents.knowledge.store import migrate as migrate_knowledge
@@ -32,9 +33,9 @@ if settings.database_url:
         seed_dir = Path(__file__).resolve().parent / "knowledge_seed"
         if seed_dir.is_dir():
             imported = {item["slug"] for item in knowledge_documents() if item["is_current"]}
-            for filename in ("matrix.pdf", "entidad.pdf", "tips.pdf"):
+            for filename in ("matrix.pdf", "entidad.pdf", "tips.pdf", "DEPENDENCIAS Y ENTIDADES.pdf"):
                 source = seed_dir / filename
-                if source.is_file() and filename not in imported:
+                if source.is_file() and (filename == "DEPENDENCIAS Y ENTIDADES.pdf" or filename not in imported):
                     import_knowledge_document(filename, source.read_bytes())
 if settings.sigma_serve_frontend and (frontend_dist / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="frontend-assets")
@@ -86,7 +87,8 @@ def database_health() -> dict[str, str]:
 @app.get("/api/v1/health/knowledge")
 def knowledge_health() -> dict[str, str]:
     current = {item["slug"] for item in knowledge_documents() if item["is_current"]}
-    return {"status": "ready" if {"matrix.pdf", "entidad.pdf", "tips.pdf"} <= current else "waiting"}
+    return {"status": "ready" if {"matrix.pdf", "entidad.pdf", "tips.pdf"} <= current else "waiting",
+            "updated_matrix": "yes" if current_matrix_imported() else "no"}
 
 
 @app.post("/api/v1/auth/login")

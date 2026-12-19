@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS knowledge_versions (
     id BIGSERIAL PRIMARY KEY, document_id BIGINT NOT NULL REFERENCES knowledge_documents(id),
     sha256 CHAR(64) NOT NULL, page_count INTEGER NOT NULL, pdf_bytes BYTEA NOT NULL,
     is_current BOOLEAN NOT NULL DEFAULT TRUE, imported_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    original_filename TEXT,
     UNIQUE(document_id, sha256)
 );
 CREATE TABLE IF NOT EXISTS knowledge_records (
@@ -42,7 +43,14 @@ CREATE TABLE IF NOT EXISTS knowledge_attempts (
     selected INTEGER NOT NULL, correct BOOLEAN NOT NULL,
     answered_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS knowledge_learning_progress (
+    username TEXT NOT NULL, record_id BIGINT NOT NULL REFERENCES knowledge_records(id),
+    level TEXT NOT NULL DEFAULT 'nuevo', reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    next_review_at TIMESTAMPTZ NOT NULL DEFAULT now(), review_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(username, record_id)
+);
 CREATE INDEX IF NOT EXISTS knowledge_records_kind_idx ON knowledge_records(kind);
+ALTER TABLE knowledge_versions ADD COLUMN IF NOT EXISTS original_filename TEXT;
 """
 
 QUESTIONS = [
@@ -50,7 +58,11 @@ QUESTIONS = [
     {"id": "control", "question": "Una solicitud de auditoría y seguimiento al sistema de control interno corresponde inicialmente a:", "options": ["Control Interno", "Control Disciplinario Interno", "Comunicaciones"], "answer": 0, "source": "matrix.pdf · página 1"},
     {"id": "calle", "question": "Un reporte de habitabilidad en calle trae una dirección exacta. ¿Qué orientación indica la fuente?", "options": ["Subdirección Local", "Adultez", "Cierre automático"], "answer": 0, "source": "tips.pdf · página 1"},
     {"id": "jovenes", "question": "¿Qué dependencia se menciona para pagos de Jóvenes con Oportunidades?", "options": ["Juventud", "Discapacidad", "Nutrición"], "answer": 0, "source": "tips.pdf · página 1"},
+    {"id": "vigencia_inspeccion", "question": "Verdadero o falso: Inspección y Vigilancia figura como vigente para uso operativo en la matriz.", "options": ["Verdadero", "Falso"], "answer": 1, "source": "DEPENDENCIAS Y ENTIDADES.pdf · página 2"},
+    {"id": "control_bte", "question": "Antes de asignar una petición a Control Interno, la matriz indica consultar con la persona designada de BTE.", "options": ["Verdadero", "Falso"], "answer": 0, "source": "DEPENDENCIAS Y ENTIDADES.pdf · página 1"},
 ]
+
+CURRENT_MATRIX_SHA256 = "865a0307a21d3a337217f4cfed06471535df8d18f569c5c92edf70ddf8d7b099"
 
 
 def is_admin(username: str) -> bool:
@@ -82,17 +94,18 @@ def _database():
 def import_document(filename: str, data: bytes) -> dict[str, Any]:
     filename = filename.lower()
     records, page_count = extract_records(filename, data)
+    slug = "matrix.pdf" if filename == "dependencias y entidades.pdf" else filename
     digest = hashlib.sha256(data).hexdigest()
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("INSERT INTO knowledge_documents(slug, filename) VALUES (%s, %s) ON CONFLICT(slug) DO UPDATE SET filename=EXCLUDED.filename RETURNING id", (filename, filename))
+            cursor.execute("INSERT INTO knowledge_documents(slug, filename) VALUES (%s, %s) ON CONFLICT(slug) DO UPDATE SET filename=EXCLUDED.filename RETURNING id", (slug, filename))
             document_id = cursor.fetchone()["id"]
             cursor.execute("SELECT id FROM knowledge_versions WHERE document_id=%s AND sha256=%s", (document_id, digest))
             existing = cursor.fetchone()
             if existing:
                 return {"version_id": existing["id"], "records": len(records), "pages": page_count, "duplicate": True}
             cursor.execute("UPDATE knowledge_versions SET is_current=FALSE WHERE document_id=%s", (document_id,))
-            cursor.execute("INSERT INTO knowledge_versions(document_id,sha256,page_count,pdf_bytes) VALUES (%s,%s,%s,%s) RETURNING id", (document_id, digest, page_count, data))
+            cursor.execute("INSERT INTO knowledge_versions(document_id,sha256,page_count,pdf_bytes,original_filename) VALUES (%s,%s,%s,%s,%s) RETURNING id", (document_id, digest, page_count, data, filename))
             version_id = cursor.fetchone()["id"]
             for record in records:
                 item = asdict(record)
@@ -141,11 +154,19 @@ def search(query: str, kind: str = "", username: str = "") -> list[dict[str, Any
 def documents() -> list[dict[str, Any]]:
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("""SELECT d.slug,d.filename,v.id AS version_id,v.page_count,v.imported_at,v.is_current,
+            cursor.execute("""SELECT d.slug,COALESCE(v.original_filename, d.slug) AS filename,v.id AS version_id,v.page_count,v.imported_at,v.is_current,
                 (SELECT count(*) FROM knowledge_records r WHERE r.version_id=v.id) AS record_count
                 FROM knowledge_documents d JOIN knowledge_versions v ON v.document_id=d.id
                 ORDER BY d.slug,v.imported_at DESC""")
             return [dict(row) for row in cursor.fetchall()]
+
+
+def current_matrix_imported() -> bool:
+    with _database() as connection:
+        row = connection.execute("""SELECT 1 FROM knowledge_versions v
+            JOIN knowledge_documents d ON d.id=v.document_id
+            WHERE d.slug='matrix.pdf' AND v.is_current=TRUE AND v.sha256=%s""", (CURRENT_MATRIX_SHA256,)).fetchone()
+    return bool(row)
 
 
 def source_pdf(slug: str, version_id: int) -> bytes:
@@ -224,3 +245,29 @@ def answer(username: str, question_id: str, selected: int) -> dict[str, Any]:
     with _database() as connection:
         connection.execute("INSERT INTO knowledge_attempts(username,question_id,selected,correct) VALUES (%s,%s,%s,%s)", (username, question_id, selected, correct))
     return {"correct": correct, "answer": question["answer"], "source": question["source"], "explanation": "Esta es la orientación que figura en la fuente; confirma su vigencia antes de aplicarla."}
+
+
+def learning_progress(username: str) -> list[dict[str, Any]]:
+    with _database() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""SELECT p.record_id,p.level,p.reviewed_at,p.next_review_at,p.review_count
+                FROM knowledge_learning_progress p JOIN knowledge_records r ON r.id=p.record_id
+                JOIN knowledge_versions v ON v.id=r.version_id
+                WHERE p.username=%s AND v.is_current=TRUE ORDER BY p.reviewed_at DESC""", (username,))
+            return [dict(row) for row in cursor.fetchall()]
+
+
+def review_record(username: str, record_id: int, remembered: bool) -> dict[str, Any]:
+    with _database() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""SELECT r.id FROM knowledge_records r JOIN knowledge_versions v ON v.id=r.version_id
+                WHERE r.id=%s AND r.kind='dependency' AND v.is_current=TRUE""", (record_id,))
+            if not cursor.fetchone():
+                raise HTTPException(404, "Dependencia no encontrada en la matriz vigente")
+            cursor.execute("""INSERT INTO knowledge_learning_progress(username,record_id,level,review_count,next_review_at)
+                VALUES (%s,%s,%s,1,now() + CASE WHEN %s THEN interval '1 day' ELSE interval '1 hour' END)
+                ON CONFLICT(username,record_id) DO UPDATE SET
+                level=CASE WHEN %s THEN 'repasar' ELSE 'aprendido' END,
+                reviewed_at=now(),review_count=knowledge_learning_progress.review_count+1,
+                next_review_at=now() + CASE WHEN %s THEN interval '1 day' * LEAST(30, power(2,LEAST(knowledge_learning_progress.review_count,4))::int) ELSE interval '1 hour' END
+                RETURNING record_id,level,reviewed_at,next_review_at,review_count""",
+                (username, record_id, "aprendido" if remembered else "repasar", remembered, not remembered, remembered))
+            return dict(cursor.fetchone())

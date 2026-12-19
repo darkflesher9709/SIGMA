@@ -23,6 +23,10 @@ class AnswerRequest(BaseModel):
     selected: int
 
 
+class ReviewRequest(BaseModel):
+    remembered: bool
+
+
 class RecordEdit(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=300)
     content: str | None = Field(default=None, max_length=15000)
@@ -107,3 +111,29 @@ def academy(username: str = Depends(require_user)) -> dict:
 @router.post("/academy/answers")
 def answer(body: AnswerRequest, username: str = Depends(require_user)) -> dict:
     return store.answer(username, body.question_id, body.selected)
+
+
+@router.get("/learning")
+def learning(username: str = Depends(require_user)) -> list[dict]:
+    return store.learning_progress(username)
+
+
+@router.post("/learning/{record_id}")
+def review(record_id: int, body: ReviewRequest, username: str = Depends(require_user)) -> dict:
+    return store.review_record(username, record_id, body.remembered)
+
+
+@router.post("/guide")
+def guide(body: CaseRequest, username: str = Depends(require_user)) -> dict:
+    rule_result = simulate(body.text, body.exact_address)
+    matches = store.search(body.text, username=username)[:4]
+    return {
+        "summary": body.text.strip()[:300],
+        "need": "Determinar el servicio solicitado y confirmar ubicación, población y finalidad de la petición.",
+        "alternatives": rule_result["alternatives"],
+        "document_matches": [{"title": item["title"], "page": item["page"], "document": item["document"],
+            "reason": item["content"][:400], "confusion": item["confusion"][:400],
+            "exclusion": item["exclusion"][:400], "status": item["status"]} for item in matches],
+        "questions": rule_result["questions"] + ["¿Cuál es la finalidad concreta de la solicitud y qué datos faltan para validarla?"],
+        "human_validation_required": True, "action_executed": False,
+    }

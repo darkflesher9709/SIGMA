@@ -15,6 +15,7 @@ request.mockImplementation((path: string) => {
   if (path === '/agent05/records' || path.startsWith('/agent05/search')) return Promise.resolve([entity])
   if (path === '/agent05/documents') return Promise.resolve([])
   if (path === '/agent05/academy') return Promise.resolve({ questions: [], attempts: [] })
+  if (path === '/agent05/learning') return Promise.resolve([])
   return Promise.reject(new Error('Ruta inesperada'))
 })
 

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import pdfplumber
 
-DOCUMENTS = {"matrix.pdf": "dependency", "entidad.pdf": "entity", "tips.pdf": "rule"}
+DOCUMENTS = {"matrix.pdf": "dependency", "dependencias y entidades.pdf": "dependency", "entidad.pdf": "entity", "tips.pdf": "rule"}
 REVIEWED_ENTITY_SHA256 = "bb66b71d5eb204103287328774b608e0f791d835c90444dd0269fbaf086d089a"
 PERSONAL_PATTERNS = (
     (re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"), "[correo omitido]"),
@@ -49,7 +49,7 @@ def _present(value: str) -> str:
 
 def extract_records(filename: str, data: bytes) -> tuple[list[ExtractedRecord], int]:
     if filename not in DOCUMENTS:
-        raise ValueError("Solo se admiten matrix.pdf, entidad.pdf y tips.pdf")
+        raise ValueError("Solo se admiten DEPENDENCIAS Y ENTIDADES.pdf, matrix.pdf, entidad.pdf y tips.pdf")
     if len(data) > 25 * 1024 * 1024 or not data.startswith(b"%PDF-"):
         raise ValueError("El archivo debe ser PDF y tener menos de 25 MB")
     kind = DOCUMENTS[filename]

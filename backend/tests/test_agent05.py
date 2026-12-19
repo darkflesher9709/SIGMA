@@ -39,6 +39,24 @@ def test_agent05_requires_login():
     with TestClient(app) as client:
         assert client.get("/api/v1/agent05/dashboard").status_code == 401
         assert client.post("/api/v1/agent05/documents/import").status_code == 401
+        assert client.get("/api/v1/agent05/learning").status_code == 401
+        assert client.post("/api/v1/agent05/guide", json={"text": "Solicitud de prueba"}).status_code == 401
+
+
+@pytest.mark.skipif(not (DOCUMENT_ROOT / "DEPENDENCIAS Y ENTIDADES.pdf").is_file(), reason="Documento nuevo no disponible")
+def test_new_matrix_is_accepted_and_preserves_source_pages():
+    from hashlib import sha256
+
+    new_pdf = (DOCUMENT_ROOT / "DEPENDENCIAS Y ENTIDADES.pdf").read_bytes()
+    old_pdf = (DOCUMENT_ROOT / "matrix.pdf").read_bytes()
+    records, pages = extract_records("dependencias y entidades.pdf", new_pdf)
+    previous, _ = extract_records("matrix.pdf", old_pdf)
+    assert pages == 5 and len(records) == 27
+    assert sha256(new_pdf).hexdigest() != sha256(old_pdf).hexdigest()
+    assert [(row.title, row.content, row.confusion, row.exclusion, row.page) for row in records] == [
+        (row.title, row.content, row.confusion, row.exclusion, row.page) for row in previous
+    ]
+    assert any(row.status == "no_vigente" for row in records)
 
 
 @pytest.mark.skipif(not all((DOCUMENT_ROOT / name).is_file() for name in ("matrix.pdf", "entidad.pdf", "tips.pdf")), reason="Documentos locales no disponibles")

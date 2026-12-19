@@ -1,16 +1,16 @@
-# Agente 05 — Centro de Conocimiento Inteligente
+# Agente 05 — Dependencias y Entidades · Centro de Conocimiento SIAC IA
 
-El Agente 05 usa la base PostgreSQL existente. Al importar `matrix.pdf`, `entidad.pdf` y `tips.pdf`, conserva el original en PostgreSQL, crea una versión por SHA-256 y extrae filas de tablas. Las páginas vacías se omiten. Cada registro conserva documento y página. Ninguna fila se marca automáticamente como validada.
+El Agente 05 usa la base PostgreSQL existente. Acepta `DEPENDENCIAS Y ENTIDADES.pdf` (o el nombre anterior `matrix.pdf`), `entidad.pdf` y `tips.pdf`. La nueva matriz ocupa la misma fuente lógica `matrix.pdf`: la versión anterior permanece en el historial, mientras que la nueva es la única activa. Cada versión conserva el original, su SHA-256, nombre y fecha. Las páginas vacías se omiten de los registros. Ninguna fila se marca automáticamente como validada.
 
 En la versión de `entidad.pdf` revisada para esta entrega, dos entidades aparecen fuera de los bordes de la tabla; sus textos se transcribieron con página de origen y se agregan solo cuando el SHA-256 coincide con esa versión. Una versión distinta requiere revisar esas dos entradas antes de incorporarlas.
 
 ## Uso
 
 1. Inicia sesión con la cuenta administradora y entra en **Alexander Sabogal → Agente 05 → Conocimiento**.
-2. En **Biblioteca**, importa los tres PDF. Si vuelves a importar exactamente el mismo archivo, la versión no se duplica.
-3. Consulta **Dependencias**, **Entidades** y **Tips y reglas**. Abre una fila para ver sus detalles y la página original. Las columnas de confusión y exclusión de la matriz se muestran separadas.
-4. Usa la búsqueda para localizar términos con o sin tilde. El simulador muestra alternativas y preguntas de verificación, sin asignar ni cerrar peticiones.
-5. En **Academia**, responde preguntas basadas en las fuentes; los intentos y el progreso se guardan por usuario.
+2. En **Dependencias**, usa las tarjetas, filtros, búsqueda, mapa visual, comparador y advertencias. La ficha presenta servicios, confusiones, exclusiones y notas por separado. Una celda vacía muestra «Información pendiente de validación».
+3. En **Biblioteca**, la cuenta administradora puede importar una versión nueva. Reimportar el mismo archivo no duplica la versión. También puede consultar los originales; otros usuarios solo ven los registros estructurados.
+4. El **Simulador** muestra reglas documentadas y coincidencias textuales con fuente, preguntas por resolver y revisión humana obligatoria. No asigna ni cierra peticiones.
+5. En **Academia**, las tarjetas de memoria y preguntas registran progreso real por usuario. Las tarjetas acertadas vuelven a estar pendientes en intervalos crecientes; las no recordadas reaparecen después de una hora.
 
 ## Si aparece «El Agente 05 requiere PostgreSQL» en localhost
 
@@ -32,5 +32,6 @@ Los originales **no deben añadirse al repositorio**. La carpeta temporal `backe
 - La búsqueda usa coincidencias normalizadas de texto y siglas conocidas. No ejecuta clasificación semántica ni IA externa.
 - Los PDF contienen filas extensas: cada fila se conserva como un registro con texto de servicios, confusiones y exclusiones. Aún no hay una taxonomía validada de cada servicio individual.
 - El simulador cubre situaciones documentadas específicas. Para otros casos devuelve evidencia insuficiente y pide revisión humana.
-- La Academia incluye una primera batería de cuatro preguntas con fuente. El historial se guarda, pero la repetición espaciada aún no está implementada.
+- La Academia incluye una primera batería de seis preguntas con fuente y tarjetas de memoria basadas en cada dependencia. Las tarjetas requieren que el usuario evalúe honestamente si recordó el contenido; no son una prueba automática.
+- El mapa agrupa por el tipo de nombre de la dependencia. Es una ayuda de navegación, no un organigrama ni una relación oficial de competencias.
 - Las páginas vacías de los tres PDF se excluyen de la indexación. Los originales conservan todas sus páginas.
