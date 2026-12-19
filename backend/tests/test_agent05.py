@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-
+from app.agents.knowledge import local_store
 from app.agents.knowledge.ingest import clean, extract_records, normalize
 from app.agents.knowledge.rules import simulate
 from app.main import app
+from fastapi.testclient import TestClient
 
 DOCUMENT_ROOT = Path(r"C:\Users\Usuario\Downloads")
 
@@ -57,6 +57,21 @@ def test_new_matrix_is_accepted_and_preserves_source_pages():
         (row.title, row.content, row.confusion, row.exclusion, row.page) for row in previous
     ]
     assert any(row.status == "no_vigente" for row in records)
+
+
+@pytest.mark.skipif(not (DOCUMENT_ROOT / "DEPENDENCIAS Y ENTIDADES.pdf").is_file(), reason="Documento nuevo no disponible")
+def test_local_knowledge_reads_real_pdf_and_persists_learning(tmp_path, monkeypatch):
+    monkeypatch.setattr(local_store, "STATE_FILE", tmp_path / "knowledge.sqlite3")
+    rows = local_store.records(username="test")
+    assert len([row for row in rows if row["kind"] == "dependency"]) == 27
+    assert any(row["status"] == "no_vigente" for row in rows)
+    assert local_store.documents()[0]["page_count"] == 5
+    record_id = rows[0]["id"]
+    assert local_store.toggle_favorite(record_id, "test")
+    assert next(row for row in local_store.records(username="test") if row["id"] == record_id)["favorite"]
+    assert local_store.review_record("test", record_id, True)["level"] == "aprendido"
+    assert local_store.learning_progress("test")[0]["review_count"] == 1
+    assert local_store.source_pdf("matrix.pdf", 0).startswith(b"%PDF-")
 
 
 @pytest.mark.skipif(not all((DOCUMENT_ROOT / name).is_file() for name in ("matrix.pdf", "entidad.pdf", "tips.pdf")), reason="Documentos locales no disponibles")

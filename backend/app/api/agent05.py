@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.knowledge import store
 from app.agents.knowledge.rules import simulate
+from app.core.config import get_settings
 from app.security.auth import require_user
 
 router = APIRouter(prefix="/api/v1/agent05", tags=["Agente 05"])
@@ -73,7 +74,8 @@ async def import_document(file: Annotated[UploadFile, File()], username: str = D
 
 @router.get("/documents/{slug}/versions/{version_id}/file")
 def source_document(slug: str, version_id: int, username: str = Depends(require_user)) -> Response:
-    store.require_admin(username)
+    if get_settings().database_url:
+        store.require_admin(username)
     if slug not in {"matrix.pdf", "entidad.pdf", "tips.pdf"}:
         raise HTTPException(404, "Documento no encontrado")
     return Response(store.source_pdf(slug, version_id), media_type="application/pdf", headers={

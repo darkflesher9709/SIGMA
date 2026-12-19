@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 
+from app.agents.knowledge import local_store
 from app.agents.knowledge.ingest import clean, extract_records, normalize
 from app.core.config import get_settings
 from app.repositories.accounts import connect
@@ -124,6 +125,8 @@ BASE_RECORDS = """SELECT r.id,r.kind,r.page,r.row_number,r.title,r.content,r.con
 
 
 def records(kind: str = "", username: str = "") -> list[dict[str, Any]]:
+    if not get_settings().database_url:
+        return local_store.records(kind, username)
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(BASE_RECORDS + (" AND r.kind=%s" if kind else "") + " ORDER BY r.kind,r.title,r.page", (kind,) if kind else ())
@@ -152,6 +155,8 @@ def search(query: str, kind: str = "", username: str = "") -> list[dict[str, Any
 
 
 def documents() -> list[dict[str, Any]]:
+    if not get_settings().database_url:
+        return local_store.documents()
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""SELECT d.slug,COALESCE(v.original_filename, d.slug) AS filename,v.id AS version_id,v.page_count,v.imported_at,v.is_current,
@@ -162,6 +167,8 @@ def documents() -> list[dict[str, Any]]:
 
 
 def current_matrix_imported() -> bool:
+    if not get_settings().database_url:
+        return hashlib.sha256(local_store.matrix_path().read_bytes()).hexdigest() == CURRENT_MATRIX_SHA256
     with _database() as connection:
         row = connection.execute("""SELECT 1 FROM knowledge_versions v
             JOIN knowledge_documents d ON d.id=v.document_id
@@ -170,6 +177,8 @@ def current_matrix_imported() -> bool:
 
 
 def source_pdf(slug: str, version_id: int) -> bytes:
+    if not get_settings().database_url:
+        return local_store.source_pdf(slug, version_id)
     with _database() as connection:
         row = connection.execute("""SELECT v.pdf_bytes FROM knowledge_versions v JOIN knowledge_documents d ON d.id=v.document_id
             WHERE d.slug=%s AND v.id=%s""", (slug, version_id)).fetchone()
@@ -208,6 +217,8 @@ def record_history(record_id: int) -> list[dict[str, Any]]:
 
 
 def toggle_favorite(record_id: int, username: str) -> bool:
+    if not get_settings().database_url:
+        return local_store.toggle_favorite(record_id, username)
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("DELETE FROM knowledge_favorites WHERE username=%s AND record_id=%s RETURNING record_id", (username, record_id))
@@ -226,10 +237,14 @@ def dashboard(username: str) -> dict[str, Any]:
         "pending": sum(item["status"] == "pendiente" for item in items),
         "no_vigente": sum(item["status"] == "no_vigente" for item in items),
         "favorites": sum(item["favorite"] for item in items),
-    }, "admin": is_admin(username)}
+    }, "admin": is_admin(username) and bool(get_settings().database_url),
+       "source_access": is_admin(username) or not get_settings().database_url}
 
 
 def academy(username: str) -> dict[str, Any]:
+    if not get_settings().database_url:
+        return {"questions": [{key: value for key, value in question.items() if key != "answer"} for question in QUESTIONS],
+                "attempts": local_store.attempts(username)}
     with _database() as connection:  # noqa: SIM117
         with connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("SELECT question_id,correct,answered_at FROM knowledge_attempts WHERE username=%s ORDER BY answered_at DESC LIMIT 100", (username,))
@@ -242,12 +257,17 @@ def answer(username: str, question_id: str, selected: int) -> dict[str, Any]:
     if not question or selected not in range(len(question["options"])):
         raise HTTPException(422, "Respuesta inválida")
     correct = selected == question["answer"]
-    with _database() as connection:
-        connection.execute("INSERT INTO knowledge_attempts(username,question_id,selected,correct) VALUES (%s,%s,%s,%s)", (username, question_id, selected, correct))
+    if not get_settings().database_url:
+        local_store.save_answer(username, question_id, correct)
+    else:
+        with _database() as connection:
+            connection.execute("INSERT INTO knowledge_attempts(username,question_id,selected,correct) VALUES (%s,%s,%s,%s)", (username, question_id, selected, correct))
     return {"correct": correct, "answer": question["answer"], "source": question["source"], "explanation": "Esta es la orientación que figura en la fuente; confirma su vigencia antes de aplicarla."}
 
 
 def learning_progress(username: str) -> list[dict[str, Any]]:
+    if not get_settings().database_url:
+        return local_store.learning_progress(username)
     with _database() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""SELECT p.record_id,p.level,p.reviewed_at,p.next_review_at,p.review_count
                 FROM knowledge_learning_progress p JOIN knowledge_records r ON r.id=p.record_id
@@ -257,6 +277,8 @@ def learning_progress(username: str) -> list[dict[str, Any]]:
 
 
 def review_record(username: str, record_id: int, remembered: bool) -> dict[str, Any]:
+    if not get_settings().database_url:
+        return local_store.review_record(username, record_id, remembered)
     with _database() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("""SELECT r.id FROM knowledge_records r JOIN knowledge_versions v ON v.id=r.version_id
                 WHERE r.id=%s AND r.kind='dependency' AND v.is_current=TRUE""", (record_id,))

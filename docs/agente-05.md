@@ -14,6 +14,10 @@ En la versión de `entidad.pdf` revisada para esta entrega, dos entidades aparec
 
 ## Si aparece «El Agente 05 requiere PostgreSQL» en localhost
 
+La consulta local del Agente 05 ahora lee automáticamente `C:\Users\Usuario\Downloads\DEPENDENCIAS Y ENTIDADES.pdf` cuando no hay `DATABASE_URL`. Si están en Descargas, también lee `entidad.pdf` y `tips.pdf`. No copia esos archivos al repositorio. Favoritos, respuestas y tarjetas de memoria se guardan en `backend/.local-knowledge.sqlite3`, excluido de Git. La versión publicada continúa usando Neon. Al abrir Conocimiento se muestra directamente el directorio y su ficha; la pestaña Inicio conserva el resumen general.
+
+Si el PDF cambia de carpeta, vuelve a colocarlo en Descargas. Para consultar la misma base de Neon desde localhost, configura `DATABASE_URL` como se indica a continuación.
+
 La versión local necesita su propia `DATABASE_URL`. La conexión configurada en FastAPI Cloud no se copia automáticamente al equipo. Ejecuta en PowerShell:
 
 ```powershell

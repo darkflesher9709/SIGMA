@@ -14,6 +14,7 @@ test('filtra, compara y abre dependencias desde el mapa', () => {
   const root = createRoot(container)
   const onOpen = vi.fn(); const onFavorite = vi.fn()
   act(() => root.render(<DependencyExplorer items={items} progress={[]} onOpen={onOpen} onFavorite={onFavorite} />))
+  expect(container.querySelector('.dependency-inline-detail')?.textContent).toContain('Auditoría')
   const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('button')]
   act(() => buttons().find(button => button.textContent === 'Subdirecciones')!.click())
   expect(container.querySelectorAll('.dependency-card')).toHaveLength(1)
