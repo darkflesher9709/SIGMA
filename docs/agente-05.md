@@ -33,5 +33,5 @@ Los originales **no deben añadirse al repositorio**. La carpeta temporal `backe
 - Los PDF contienen filas extensas: cada fila se conserva como un registro con texto de servicios, confusiones y exclusiones. Aún no hay una taxonomía validada de cada servicio individual.
 - El simulador cubre situaciones documentadas específicas. Para otros casos devuelve evidencia insuficiente y pide revisión humana.
 - La Academia incluye una primera batería de seis preguntas con fuente y tarjetas de memoria basadas en cada dependencia. Las tarjetas requieren que el usuario evalúe honestamente si recordó el contenido; no son una prueba automática.
-- El mapa agrupa por el tipo de nombre de la dependencia. Es una ayuda de navegación, no un organigrama ni una relación oficial de competencias.
+- El mapa agrupa por el tipo de nombre de la dependencia; permite ampliar, desplazar, desplegar un resumen de servicios y abrir fichas. Es una ayuda de navegación, no un organigrama ni una relación oficial de competencias.
 - Las páginas vacías de los tres PDF se excluyen de la indexación. Los originales conservan todas sus páginas.

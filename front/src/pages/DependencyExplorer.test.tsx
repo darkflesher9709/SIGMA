@@ -23,6 +23,8 @@ test('filtra, compara y abre dependencias desde el mapa', () => {
   expect(container.querySelectorAll('.dependency-compare-panel')).toHaveLength(2)
   expect(container.textContent).toContain('Sanciones')
   act(() => buttons().find(button => button.textContent === 'Mapa')!.click())
+  act(() => buttons().find(button => button.getAttribute('aria-label')?.includes('Expandir servicios'))!.click())
+  expect(container.querySelector('.dependency-map-node p')?.textContent).toContain('Jóvenes con Oportunidades')
   act(() => buttons().find(button => button.textContent?.includes('SUBDIRECCIÓN DE JUVENTUD'))!.click())
   expect(onOpen).toHaveBeenCalledWith(items[1])
   act(() => root.unmount()); container.remove()
