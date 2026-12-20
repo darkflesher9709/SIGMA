@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { BookOpen, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, FileText, GraduationCap, Library, Search, ShieldCheck, Star, Upload, X } from 'lucide-react'
 import { API, request } from '../services/api'
 import { PAGES_DEMO } from '../pages-mode'
@@ -35,7 +36,10 @@ async function authorizedFile(path: string, method: 'GET' | 'POST', body?: FormD
 }
 
 export default function KnowledgeCentrePage() {
-  const [tab, setTab] = useState<Tab>('dependency')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('section')
+  const tab: Tab = tabs.find(option => option.id === requestedTab)?.id || 'overview'
+  function setTab(next: Tab) { setSearchParams({ section: next }) }
   const [summary, setSummary] = useState<Summary | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const [documents, setDocuments] = useState<Document[]>([])

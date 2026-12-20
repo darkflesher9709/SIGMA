@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
-import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
-import { Activity, ArrowRight, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, CircleUserRound, Files, LayoutDashboard, LogOut, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Activity, ArrowRight, BarChart3, BookOpen, Building2, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, CircleUserRound, Files, FlaskConical, GraduationCap, Home, Landmark, LayoutDashboard, LibraryBig, Lightbulb, LogOut, Menu, Moon, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { request } from './services/api'
 import PdfToolsPage from './pages/PdfToolsPage'
@@ -14,6 +14,15 @@ const NAV = [
   { to: '/knowledge', label: 'Conocimiento', agent: '05', icon: BookOpen },
   { to: '/pdf-tools', label: 'Herramientas PDF', icon: Files },
 ]
+const KNOWLEDGE_SECTIONS = [
+  { id: 'overview', label: 'Inicio', icon: Home },
+  { id: 'dependency', label: 'Dependencias', icon: Building2 },
+  { id: 'entity', label: 'Entidades', icon: Landmark },
+  { id: 'rule', label: 'Tips y reglas', icon: Lightbulb },
+  { id: 'simulator', label: 'Simulador', icon: FlaskConical },
+  { id: 'academy', label: 'Academia', icon: GraduationCap },
+  { id: 'library', label: 'Biblioteca', icon: LibraryBig },
+] as const
 const COLLEAGUES = [
   { to: '/camilo', name: 'Camilo Pinzón' },
   { to: '/vayolet', name: 'Vayolet Rodríguez' },
@@ -52,11 +61,14 @@ function Login({ onLogin }: { onLogin: (name: string) => void }) {
 function Shell({ name, onLogout, children }: { name: string; onLogout: () => void; children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false)
   const [agentsOpen, setAgentsOpen] = useState(true)
+  const [knowledgeOpen, setKnowledgeOpen] = useState(true)
   const [mobile, setMobile] = useState(false)
+  const location = useLocation()
+  const knowledgeSection = new URLSearchParams(location.search).get('section') || 'overview'
   const [light, setLight] = useState(localStorage.getItem('siac_theme') !== 'dark')
   useEffect(() => { document.documentElement.dataset.theme = light ? 'light' : 'dark'; localStorage.setItem('siac_theme', light ? 'light' : 'dark') }, [light])
   return <div className={`app-shell ${collapsed ? 'collapsed' : ''}`}><aside className={`sidebar ${mobile ? 'mobile-open' : ''}`}><div className="side-brand"><SigmaMark /><div className="brand-words"><strong>SIAC <em>IA</em></strong><small>PLATAFORMA</small></div><button className="icon-button close-mobile" onClick={() => setMobile(false)} aria-label="Cerrar menú"><X size={19} /></button></div>
-    <div className="side-group-label">ESPACIO DE TRABAJO</div><nav>{NAV.filter(item => !item.agent && item.to === '/').map(item => <NavLink key={item.to} to={item.to} end onClick={() => setMobile(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><item.icon size={19} /><span>{item.label}</span><i /></NavLink>)}<button type="button" className="nav-link agent-group-button" onClick={() => setAgentsOpen(!agentsOpen)} aria-expanded={agentsOpen}><CircleUserRound size={19} /><span>Alexander Sabogal</span><ChevronRight size={16} className={agentsOpen ? 'group-open' : ''} /></button>{agentsOpen && NAV.filter(item => item.agent).map(item => <NavLink key={item.to} to={item.to} onClick={() => setMobile(false)} className={({ isActive }) => `nav-link agent-nav agent-child ${isActive ? 'active' : ''}`}><item.icon size={19} /><span className="nav-copy"><small>AGENTE {item.agent}</small><strong>{item.label}</strong></span></NavLink>)}{NAV.filter(item => item.to === '/pdf-tools').map(item => <NavLink key={item.to} to={item.to} onClick={() => setMobile(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><item.icon size={19} /><span>{item.label}</span></NavLink>)}</nav>
+    <div className="side-group-label">ESPACIO DE TRABAJO</div><nav>{NAV.filter(item => !item.agent && item.to === '/').map(item => <NavLink key={item.to} to={item.to} end onClick={() => setMobile(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><item.icon size={19} /><span>{item.label}</span><i /></NavLink>)}<button type="button" className="nav-link agent-group-button" onClick={() => setAgentsOpen(!agentsOpen)} aria-expanded={agentsOpen}><CircleUserRound size={19} /><span>Alexander Sabogal</span><ChevronRight size={16} className={agentsOpen ? 'group-open' : ''} /></button>{agentsOpen && <div className="knowledge-nav-group"><button type="button" className={`nav-link agent-nav agent-child knowledge-toggle ${location.pathname === '/knowledge' ? 'active' : ''}`} onClick={() => { setCollapsed(false); setKnowledgeOpen(!knowledgeOpen) }} aria-expanded={knowledgeOpen} aria-controls="knowledge-subnav"><BookOpen size={19} /><span className="nav-copy"><small>AGENTE 05</small><strong>Conocimiento</strong></span><ChevronRight size={16} className={knowledgeOpen ? 'group-open' : ''} /></button>{knowledgeOpen && <div id="knowledge-subnav" className="knowledge-subnav" aria-label="Secciones de Conocimiento">{KNOWLEDGE_SECTIONS.map(section => { const Icon = section.icon; const active = location.pathname === '/knowledge' && knowledgeSection === section.id; return <Link key={section.id} to={`/knowledge?section=${section.id}`} onClick={() => setMobile(false)} className={`knowledge-subnav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={17} /><span>{section.label}</span></Link> })}</div>}</div>}{NAV.filter(item => item.to === '/pdf-tools').map(item => <NavLink key={item.to} to={item.to} onClick={() => setMobile(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><item.icon size={19} /><span>{item.label}</span></NavLink>)}</nav>
     <nav className="colleague-nav" aria-label="Espacios de compañeros">{COLLEAGUES.map(person => <NavLink key={person.to} to={person.to} onClick={() => setMobile(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><CircleUserRound size={19} /><span>{person.name}</span></NavLink>)}</nav>
     <div className="side-bottom"><button className="collapse-button" onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}<span>Contraer menú</span></button></div></aside>
     {mobile && <div className="mobile-scrim" onClick={() => setMobile(false)} />}

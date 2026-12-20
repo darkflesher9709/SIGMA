@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
@@ -27,7 +28,7 @@ afterEach(() => { act(() => root.unmount()); container.remove(); request.mockCle
 test('busca una entidad, abre su fuente y respeta el permiso de originales', async () => {
   ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
-  await act(async () => { root.render(<KnowledgeCentrePage />) })
+  await act(async () => { root.render(<MemoryRouter initialEntries={['/knowledge?section=overview']}><KnowledgeCentrePage /></MemoryRouter>) })
   const search = container.querySelector<HTMLInputElement>('[aria-label="Buscar conocimiento"]')!
   await act(async () => { search.value = 'Sisbén'; search.dispatchEvent(new Event('input', { bubbles: true })); await new Promise(resolve => setTimeout(resolve, 300)) })
   const entitiesTab = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(button => button.textContent === 'Entidades')!

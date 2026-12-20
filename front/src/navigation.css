@@ -54,3 +54,17 @@
     display: flex;
   }
 }
+.sidebar{overflow-y:auto}
+.knowledge-nav-group{width:100%}
+.knowledge-toggle{width:calc(100% - 12px);border:0;text-align:left}
+.knowledge-toggle svg:last-child{margin-left:auto;transition:transform .2s}
+.knowledge-toggle svg.group-open{transform:rotate(90deg)}
+.knowledge-subnav{display:grid;gap:3px;margin:6px 0 8px 43px;padding-left:10px;border-left:1px solid #ffffff50}
+.knowledge-subnav-link{display:flex;align-items:center;gap:9px;min-height:36px;padding:7px 10px;border-radius:8px;color:#f7e7ea;font-size:12px;font-weight:550;transition:background .2s,color .2s}
+.knowledge-subnav-link svg{flex:none;opacity:.82}
+.knowledge-subnav-link:hover{background:#ffffff1c;color:#fff}
+.knowledge-subnav-link.active{background:#ffffff26;color:#fff;font-weight:750;box-shadow:inset 3px 0 #ffd2d9}
+.knowledge-subnav-link.active svg{opacity:1}
+.collapsed .knowledge-subnav{display:none}
+@media(max-width:900px){.collapsed .knowledge-subnav{display:grid}}
+@media(min-width:901px){.knowledge-page .knowledge-tabs{display:none}}
