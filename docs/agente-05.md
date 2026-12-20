@@ -6,7 +6,7 @@ En la versión de `entidad.pdf` revisada para esta entrega, dos entidades aparec
 
 ## Uso
 
-1. Inicia sesión con la cuenta administradora y entra en **Alexander Sabogal → Agente 05 → Conocimiento**.
+1. Inicia sesión y entra en **Alexander Sabogal → Agente 05 → Conocimiento** o **Vayolet Rodríguez → Agente 05 → Conocimiento**. Ambos accesos abren el mismo centro y los mismos documentos; favoritos e historial de aprendizaje pertenecen a cada cuenta.
 2. En **Dependencias**, usa las tarjetas, filtros, búsqueda, mapa visual, comparador y advertencias. La ficha presenta servicios, confusiones, exclusiones y notas por separado. Una celda vacía muestra «Información pendiente de validación».
 3. En **Biblioteca**, la cuenta administradora puede importar una versión nueva. Reimportar el mismo archivo no duplica la versión. También puede consultar los originales; otros usuarios solo ven los registros estructurados.
 4. El **Simulador** muestra reglas documentadas y coincidencias textuales con fuente, preguntas por resolver y revisión humana obligatoria. No asigna ni cierra peticiones.

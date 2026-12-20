@@ -32,3 +32,18 @@ test('el menú de Conocimiento despliega secciones y conserva la opción activa'
   act(() => toggle.click())
   expect(container.querySelectorAll('.knowledge-subnav-link')).toHaveLength(7)
 })
+
+test('Vayolet abre el mismo agente desde su perfil', () => {
+  ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  sessionStorage.setItem('sigma_token', 'test-token')
+  sessionStorage.setItem('sigma_name', 'Vayolet Rodríguez')
+  container = document.createElement('div'); document.body.append(container); root = createRoot(container)
+  act(() => root.render(<MemoryRouter initialEntries={['/vayolet/knowledge?section=dependency']}><App /></MemoryRouter>))
+  const group = container.querySelector('#knowledge-subnav-vayolet')!
+  expect(group.querySelectorAll('.knowledge-subnav-link')).toHaveLength(7)
+  expect(group.querySelector('[aria-current="page"]')?.textContent).toBe('Dependencias')
+  const academy = [...group.querySelectorAll<HTMLAnchorElement>('a')].find(link => link.textContent === 'Academia')!
+  act(() => academy.click())
+  expect(container.querySelector('[data-testid="knowledge-location"]')?.textContent).toBe('?section=academy')
+  expect(group.querySelector('[aria-current="page"]')?.textContent).toBe('Academia')
+})
