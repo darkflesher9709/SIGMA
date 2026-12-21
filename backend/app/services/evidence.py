@@ -145,6 +145,7 @@ def _invalidate_output(batch: dict) -> None:
     _ensure_editable(batch)
     for kind in ("pdf", "docx"):
         (_path(batch["id"]) / f"unified.{kind}").unlink(missing_ok=True)
+    (_path(batch["id"]) / "report.docx").unlink(missing_ok=True)
     batch["job"] = {"state": "idle", "progress": 0, "message": "", "items": []}
 
 
@@ -503,7 +504,21 @@ def run_unify(batch_id: str, owner: str) -> None:
         temp_docx = path / "unified.docx.tmp"
         temp_docx.write_bytes(docx)
         temp_docx.replace(path / "unified.docx")
-        batch["job"] = {"state": "ready", "progress": 100, "message": "Unificación terminada", "items": items}
+        report_ready = False
+        report_error = ""
+        if batch.get("report_template"):
+            try:
+                from app.services import visit_reports
+
+                progress(96, "Completando formato Word con las cuatro evidencias…")
+                report = visit_reports.generate_automatic(batch, items)
+                temporary = path / "report.docx.tmp"
+                temporary.write_bytes(report)
+                temporary.replace(path / "report.docx")
+                report_ready = True
+            except Exception:  # noqa: BLE001 - keep the existing exports available if OCR or the template fails
+                report_error = "No se pudo completar el formato Word. Los archivos de evidencias siguen disponibles."
+        batch["job"] = {"state": "ready", "progress": 100, "message": "Unificación terminada", "items": items, "report_ready": report_ready, "report_error": report_error}
         _save(batch)
     except Exception:  # noqa: BLE001 - a background conversion must always leave a visible error state
         try:
@@ -511,6 +526,8 @@ def run_unify(batch_id: str, owner: str) -> None:
             for kind in ("pdf", "docx"):
                 (path / f"unified.{kind}").unlink(missing_ok=True)
                 (path / f"unified.{kind}.tmp").unlink(missing_ok=True)
+            (path / "report.docx").unlink(missing_ok=True)
+            (path / "report.docx.tmp").unlink(missing_ok=True)
             batch = load_batch(batch_id, owner)
             batch["job"] = {"state": "error", "progress": 0, "message": "No se pudo unificar. Revisa los archivos e inténtalo de nuevo.", "items": []}
             _save(batch)
@@ -519,9 +536,9 @@ def run_unify(batch_id: str, owner: str) -> None:
 
 
 def output_file(batch: dict, kind: str) -> Path:
-    if kind not in {"pdf", "docx"}:
+    if kind not in {"pdf", "docx", "report"}:
         raise EvidenceError("Formato de descarga inválido")
-    path = _path(batch["id"]) / f"unified.{kind}"
+    path = _path(batch["id"]) / ("report.docx" if kind == "report" else f"unified.{kind}")
     if batch.get("job", {}).get("state") != "ready" or not path.is_file():
         raise EvidenceError("Pulsa Unificar antes de descargar")
     return path

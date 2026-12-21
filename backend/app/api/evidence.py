@@ -244,7 +244,8 @@ def download(batch_id: str, kind: str, user: str = Depends(authorized)) -> FileR
     except evidence.EvidenceError as exc:
         raise HTTPException(422, str(exc)) from exc
     media_type = "application/pdf" if kind == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    return FileResponse(path, filename=f"evidencias-siac.{kind}", media_type=media_type, headers={"Cache-Control": "no-store"})
+    filename = "informe-visitas-siac.docx" if kind == "report" else f"evidencias-siac.{kind}"
+    return FileResponse(path, filename=filename, media_type=media_type, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/batches/{batch_id}/export/{kind}")

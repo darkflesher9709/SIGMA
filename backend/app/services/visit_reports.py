@@ -36,6 +36,7 @@ def save_template(batch: dict, filename: str, data: bytes) -> dict:
     temporary.write_bytes(data)
     temporary.replace(path / "report-template.docx")
     batch["report_template"] = {"name": Path(filename).name[:180], "bytes": len(data)}
+    evidence._invalidate_output(batch)
     evidence._save(batch)
     return evidence.summary(batch)
 
@@ -44,6 +45,7 @@ def remove_template(batch: dict) -> dict:
     evidence._ensure_editable(batch)
     (evidence._path(batch["id"]) / "report-template.docx").unlink(missing_ok=True)
     batch.pop("report_template", None)
+    evidence._invalidate_output(batch)
     evidence._save(batch)
     return evidence.summary(batch)
 
@@ -201,6 +203,86 @@ def generate(batch: dict, item: str, place: str, date: str, attendees: list[dict
             image.close()
             stream.seek(0)
             document.add_picture(stream, width=Inches(width))
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+def _fill_automatic(document: Document, row: dict, hints: dict) -> None:
+    place = hints["place"]
+    date = hints["date"] or "PENDIENTE DE CONFIRMAR"
+    attendees = [
+        {"name": f"{person['name']} (POR CONFIRMAR)", "role": "", "department": ""}
+        for person in hints["attendees"]
+    ] or [{"name": "PENDIENTE DE TRANSCRIPCIÓN", "role": "", "department": ""}]
+    _fill_table(document, place, date, attendees)
+    table = document.tables[0]
+    for entry in table.rows:
+        label = entry.cells[0].text.strip().casefold()
+        if label == "tema":
+            _set_cell(entry.cells[1], f"Registro de evidencias de equipos · Placa {row['plate']}")
+        elif label == "desarrollo":
+            _set_cell(entry.cells[1], f"Punto: {row['point']}. Ítem: {row['item']}. Placa: {row['plate']}. Se anexan {len(row['photos'])} fotografía(s) y {len(row['attendance'])} planilla(s) de asistencia. La descripción de la visita requiere revisión humana.")
+        elif label == "compromisos" or "reuni" in label or label.startswith("elabor"):
+            seen = set()
+            for cell in entry.cells[1:]:
+                if id(cell._tc) not in seen:
+                    _set_cell(cell, "PENDIENTE DE REVISIÓN" if label == "compromisos" else "")
+                    seen.add(id(cell._tc))
+    document.add_paragraph("SIAC IA: los nombres y la fecha sugeridos automáticamente requieren verificación contra la planilla original.")
+
+
+def _append_evidence(document: Document, batch: dict, row: dict) -> None:
+    section = document.add_section(WD_SECTION_START.NEW_PAGE)
+    section.orientation = WD_ORIENT.LANDSCAPE
+    section.page_width, section.page_height = Inches(11.69), Inches(8.27)
+    section.top_margin = section.bottom_margin = section.left_margin = section.right_margin = Inches(0.4)
+    root = evidence._path(batch["id"])
+    def pages():
+        for file in row["photos"]:
+            yield f"Fotografía · Ítem {row['item']} · Placa {row['plate']}", evidence.render_photo(root / file["id"], file.get("rotation", 0))
+        for file in row["attendance"]:
+            for page, rotation in enumerate(file["rotations"]):
+                yield f"Planilla de asistencia · Ítem {row['item']} · página {page + 1}", evidence.render_pdf_page(root / file["id"], page, rotation)
+
+    for index, (title, image) in enumerate(pages()):
+        if index:
+            document.add_page_break()
+        document.add_heading(title, 2)
+        ratio = min(10.7 / image.width, 6.2 / image.height)
+        stream = io.BytesIO()
+        image.save(stream, format="PNG")
+        image.close()
+        stream.seek(0)
+        document.add_picture(stream, width=Inches(image.width * ratio))
+
+
+def generate_automatic(batch: dict, items: list[str]) -> bytes:
+    rows = evidence._selected_rows(batch, items)
+    template_path = evidence._path(batch["id"]) / "report-template.docx"
+    if not template_path.is_file():
+        raise evidence.EvidenceError("Sube primero el formato Word .docx")
+    document = Document(template_path)
+    original = Document(template_path)
+    for index, row in enumerate(rows):
+        hints = suggestions(batch, row["item"])
+        if index:
+            portrait = document.add_section(WD_SECTION_START.NEW_PAGE)
+            portrait.orientation = original.sections[0].orientation
+            portrait.page_width = original.sections[0].page_width
+            portrait.page_height = original.sections[0].page_height
+            portrait.top_margin = original.sections[0].top_margin
+            portrait.bottom_margin = original.sections[0].bottom_margin
+            portrait.left_margin = original.sections[0].left_margin
+            portrait.right_margin = original.sections[0].right_margin
+            point_document = Document(template_path)
+            _fill_automatic(point_document, row, hints)
+            for element in point_document.element.body:
+                if not element.tag.endswith("sectPr"):
+                    document.element.body.insert(-1, copy.deepcopy(element))
+        else:
+            _fill_automatic(document, row, hints)
+        _append_evidence(document, batch, row)
     output = io.BytesIO()
     document.save(output)
     return output.getvalue()
