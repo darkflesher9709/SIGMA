@@ -12,7 +12,7 @@ from reportlab.pdfgen import canvas
 
 from app.api import evidence as evidence_api
 from app.security.auth import require_user
-from app.services import evidence
+from app.services import evidence, visit_reports
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +45,59 @@ def pdf_bytes(pages=2, label="Planilla"):
         pdf.showPage()
     pdf.save()
     return stream.getvalue()
+
+
+def report_template_bytes():
+    document = Document()
+    document.add_paragraph("Informe de visita · Punto SIAC ANTERIOR")
+    table = document.add_table(rows=5, cols=6)
+    table.cell(0, 0).text, table.cell(0, 1).text = "Lugar", "Punto SIAC ANTERIOR"
+    table.cell(1, 0).text, table.cell(1, 1).text = "Fecha", "01/01/2020"
+    table.cell(2, 0).text, table.cell(2, 1).text = "Asistentes", "Nombre"
+    table.cell(3, 0).text, table.cell(3, 1).text = "Asistentes", "Persona antigua"
+    table.cell(4, 0).text = "Compromisos"
+    stream = io.BytesIO()
+    document.save(stream)
+    return stream.getvalue()
+
+
+def test_visit_report_keeps_template_and_requires_reviewed_data():
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((2, "2250588_USAQUEN")))
+    evidence.add_file(batch, "attendance", "2. USAQUEN.pdf", pdf_bytes())
+    with pytest.raises(evidence.EvidenceError, match=".docx"):
+        visit_reports.save_template(batch, "antiguo.doc", b"old")
+    state = visit_reports.save_template(batch, "formato.docx", report_template_bytes())
+    assert state["report_template"]["name"] == "formato.docx"
+    result = Document(io.BytesIO(visit_reports.generate(batch, "2", "Punto SIAC USAQUEN", "09/12/2026", [{"name": "Persona de prueba", "role": "Enlace", "department": "Equipo"}])))
+    assert "Punto SIAC USAQUEN" in result.paragraphs[0].text
+    assert result.tables[0].cell(0, 1).text == "Punto SIAC USAQUEN"
+    assert result.tables[0].cell(1, 1).text == "09/12/2026"
+    assert result.tables[0].cell(3, 1).text == "Persona de prueba"
+    assert result.tables[0].cell(3, 2).text == "Enlace"
+    assert result.tables[0].cell(3, 4).text == "Equipo"
+    assert len(result.inline_shapes) == 2
+    hints = visit_reports.suggestions(batch, "2")
+    assert hints["place"] == "Punto SIAC USAQUEN"
+
+
+def test_visit_report_routes_require_owner_and_return_docx(monkeypatch):
+    app = FastAPI()
+    app.include_router(evidence_api.router)
+    monkeypatch.setattr(evidence_api, "get_settings", lambda: SimpleNamespace(siac_evidence_enabled=True, siac_evidence_allowed_users="victoria", siac_knowledge_admin_username="admin", sigma_username="admin", siac_evidence_max_file_mb=25))
+    app.dependency_overrides[require_user] = lambda: "victoria"
+    with TestClient(app) as client:
+        root = f"/api/v1/evidence/batches/{client.post('/api/v1/evidence/batches').json()['id']}"
+        client.post(f"{root}/files", data={"kind": "sheet"}, files={"file": ("maestro.xlsx", workbook((2, "2250588_USAQUEN")))})
+        client.post(f"{root}/files", data={"kind": "attendance"}, files={"file": ("2. USAQUEN.pdf", pdf_bytes())})
+        assert client.post(f"{root}/report-template", files={"file": ("formato.docx", report_template_bytes())}).status_code == 200
+        assert client.get(f"{root}/reports/2/suggestions").status_code == 200
+        response = client.post(f"{root}/reports/2/docx", json={"place": "Punto SIAC USAQUEN", "date": "2026-12-09", "attendees": [{"name": "Persona de prueba"}]})
+        assert response.status_code == 200
+        assert Document(io.BytesIO(response.content)).tables[0].cell(3, 1).text == "Persona de prueba"
+        app.dependency_overrides[require_user] = lambda: "intruso"
+        assert client.get(f"{root}/reports/2/suggestions").status_code == 403
+        assert client.post(f"{root}/reports/2/docx", json={"place": "Punto SIAC USAQUEN", "date": "2026-12-09", "attendees": [{"name": "Persona de prueba"}]}).status_code == 403
 
 
 def test_exact_item_and_normalized_point():

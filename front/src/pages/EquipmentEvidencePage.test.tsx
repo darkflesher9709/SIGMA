@@ -164,3 +164,18 @@ test('restablece el lote completo solo después de confirmar', async () => {
   expect(container.textContent).not.toContain('Archivo subido correctamente')
   expect(button.hasAttribute('disabled')).toBe(true)
 })
+
+test('sugiere asistentes dudosos y exige revisión antes de generar el informe', async () => {
+  vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ place: 'Punto SIAC USAQUEN', date: '', attendees: [{ name: 'Persona de prueba', uncertain: true }], warnings: ['Verifica cada nombre'] }), blob: async () => new Blob(['docx']) } as Response)
+  const point = container.querySelector<HTMLSelectElement>('.evidence-report-builder select')!
+  await act(async () => { point.value = '2'; point.dispatchEvent(new Event('change', { bubbles: true })) })
+  const read = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Intentar leer la planilla'))!
+  await act(async () => { read.click() })
+  expect(fetch).toHaveBeenCalledWith(`/api/v1/evidence/batches/${base.id}/reports/2/suggestions`, expect.objectContaining({ method: 'GET' }))
+  expect(container.textContent).toContain('Persona de prueba')
+  expect(container.textContent).toContain('Por confirmar')
+  const copy = [...container.querySelectorAll('button')].find(button => button.textContent?.includes('Copiar sugerencias'))!
+  await act(async () => { copy.click() })
+  expect(container.querySelector<HTMLInputElement>('input[aria-label="Nombre del asistente 1"]')?.value).toBe('Persona de prueba')
+  expect(container.querySelector<HTMLInputElement>('.evidence-confirm input')?.checked).toBe(false)
+})

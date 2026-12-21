@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from datetime import date
 
 from fastapi import (
     APIRouter,
@@ -18,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.security.auth import require_user
-from app.services import evidence
+from app.services import evidence, visit_reports
 
 router = APIRouter(prefix="/api/v1/evidence", tags=["Evidencias de equipos"])
 
@@ -105,6 +106,55 @@ async def replace_file(batch_id: str, file_id: str, file: UploadFile = File(), u
         return evidence.replace_file(batch, file_id, file.filename or "", data)
     except evidence.EvidenceError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/batches/{batch_id}/report-template")
+async def upload_report_template(batch_id: str, file: UploadFile = File(), user: str = Depends(authorized)) -> dict:  # noqa: B008
+    batch = batch_for(batch_id, user)
+    data = await read_upload(file)
+    try:
+        return visit_reports.save_template(batch, file.filename or "", data)
+    except evidence.EvidenceError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/batches/{batch_id}/report-template")
+def remove_report_template(batch_id: str, user: str = Depends(authorized)) -> dict:
+    try:
+        return visit_reports.remove_template(batch_for(batch_id, user))
+    except evidence.EvidenceError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class ReportAttendee(BaseModel):
+    name: str = Field(min_length=2, max_length=150)
+    role: str = Field(default="", max_length=150)
+    department: str = Field(default="", max_length=150)
+
+
+class ReportRequest(BaseModel):
+    place: str = Field(min_length=3, max_length=180)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    attendees: list[ReportAttendee] = Field(min_length=1, max_length=30)
+
+
+@router.get("/batches/{batch_id}/reports/{item}/suggestions")
+def report_suggestions(batch_id: str, item: str, user: str = Depends(authorized)) -> dict:
+    try:
+        return visit_reports.suggestions(batch_for(batch_id, user), item)
+    except evidence.EvidenceError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/batches/{batch_id}/reports/{item}/docx")
+def download_report(batch_id: str, item: str, body: ReportRequest, user: str = Depends(authorized)) -> Response:
+    try:
+        year, month, day = body.date.split("-")
+        formatted_date = date(int(year), int(month), int(day)).strftime("%d/%m/%Y")
+        data = visit_reports.generate(batch_for(batch_id, user), item, body.place.strip(), formatted_date, [person.model_dump() for person in body.attendees])
+    except (evidence.EvidenceError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers={"Content-Disposition": f'attachment; filename="visita-siac-item-{item}.docx"', "Cache-Control": "no-store"})
 
 
 class Mapping(BaseModel):

@@ -7,7 +7,8 @@ import './equipment-evidence.css'
 type EvidenceFile = { id: string; kind: 'sheet' | 'photo' | 'attendance'; name: string; bytes: number; pages?: number; rotations?: number[]; rotation?: number; linked_item: string | null; issue: string | null; order?: number; sheets?: string[] }
 type EvidenceRow = { item: string; plate: string; point: string; issues: string[]; source_row: number; status: string; photos: EvidenceFile[]; attendance: EvidenceFile[] }
 type Unification = { state: 'idle' | 'processing' | 'ready' | 'error'; progress: number; message: string; items: string[] }
-type Batch = { id: string; files: EvidenceFile[]; rows: EvidenceRow[]; unlinked: EvidenceFile[]; sheet_mapping: { sheet: string; header_row: number; item_col: number; combined_col: number; plate_col: number; point_col: number } | null; job: Unification }
+type Batch = { id: string; files: EvidenceFile[]; rows: EvidenceRow[]; unlinked: EvidenceFile[]; sheet_mapping: { sheet: string; header_row: number; item_col: number; combined_col: number; plate_col: number; point_col: number } | null; report_template?: { name: string; bytes: number } | null; job: Unification }
+type ReportSuggestions = { place: string; date: string; attendees: { name: string; uncertain: boolean }[]; warnings: string[] }
 
 const zones = [
   { kind: 'sheet', title: '1 · Inventario Excel', desc: 'Un archivo XLSX con ítem, placa y punto SIAC', accept: '.xlsx', icon: FileSpreadsheet },
@@ -69,6 +70,14 @@ export default function EquipmentEvidencePage() {
   const [preview, setPreview] = useState<{ file: EvidenceFile; page: number; url: string } | null>(null)
   const [mappingOpen, setMappingOpen] = useState(false)
   const [mapping, setMapping] = useState({ sheet: '', header_row: 1, item_col: 1, combined_col: 2, plate_col: 0, point_col: 0 })
+  const [reportItem, setReportItem] = useState('')
+  const [reportPlace, setReportPlace] = useState('')
+  const [reportDate, setReportDate] = useState('')
+  const [attendees, setAttendees] = useState([{ name: '', role: '', department: '' }])
+  const [reportError, setReportError] = useState('')
+  const [reportBusy, setReportBusy] = useState(false)
+  const [reportSuggestions, setReportSuggestions] = useState<ReportSuggestions | null>(null)
+  const [reportReviewed, setReportReviewed] = useState(false)
 
   useEffect(() => {
     if (PAGES_DEMO) return
@@ -186,6 +195,37 @@ export default function EquipmentEvidencePage() {
       const link = document.createElement('a'); link.href = url; link.download = `evidencias-siac.${kind}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000)
     } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) }
   }
+  async function uploadReportTemplate(file: File) {
+    if (PAGES_DEMO || busy || processing) return
+    if (!file.name.toLowerCase().endsWith('.docx')) { setReportError('Este formato es .doc. Ábrelo en Word y usa Guardar como → Documento de Word (.docx) antes de subirlo.'); return }
+    setReportBusy(true); setReportError('')
+    try {
+      const current = await startBatch()
+      const form = new FormData(); form.append('file', file)
+      const response = await apiResponse(`/evidence/batches/${current.id}/report-template`, 'POST', form)
+      setBatch(await response.json() as Batch)
+    } catch (cause) { setReportError((cause as Error).message) } finally { setReportBusy(false) }
+  }
+  async function downloadReport() {
+    if (!batch || !reportItem || reportBusy) return
+    if (!reportReviewed) { setReportError('Abre la planilla y confirma que corregiste lugar, fecha y asistentes.'); return }
+    if (!reportDate || !reportPlace.trim() || attendees.some(person => !person.name.trim())) { setReportError('Completa lugar, fecha y el nombre de cada asistente antes de descargar.'); return }
+    setReportBusy(true); setReportError('')
+    try {
+      const response = await apiResponse(`/evidence/batches/${batch.id}/reports/${encodeURIComponent(reportItem)}/docx`, 'POST', JSON.stringify({ place: reportPlace.trim(), date: reportDate, attendees: attendees.map(person => ({ name: person.name.trim(), role: person.role.trim(), department: person.department.trim() })) }), true)
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a'); link.href = url; link.download = `visita-siac-item-${reportItem}.docx`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (cause) { setReportError((cause as Error).message) } finally { setReportBusy(false) }
+  }
+  async function readReportSuggestions(item: string, batchId: string) {
+    setReportBusy(true); setReportSuggestions(null); setReportReviewed(false)
+    try {
+      const response = await apiResponse(`/evidence/batches/${batchId}/reports/${encodeURIComponent(item)}/suggestions`, 'GET')
+      const result = await response.json() as ReportSuggestions
+      setReportSuggestions(result)
+      if (result.date) setReportDate(result.date)
+    } catch (cause) { setReportError((cause as Error).message) } finally { setReportBusy(false) }
+  }
   async function resetProcess() {
     if (!batch || busy || processing || PAGES_DEMO) return
     if (!window.confirm('¿Restablecer el proceso? Se eliminarán los archivos y resultados de este lote para empezar de nuevo.')) return
@@ -196,7 +236,7 @@ export default function EquipmentEvidencePage() {
       setBatch(null); setSelected([]); setSelectionDirty(false); setAutoSelect(true); setPreview(null)
       setFilter(''); setStatusFilter('todos'); setMappingOpen(false)
       setMapping({ sheet: '', header_row: 1, item_col: 1, combined_col: 2, plate_col: 0, point_col: 0 })
-      setProgress({}); setFileErrors({}); setActivity('')
+      setProgress({}); setFileErrors({}); setActivity(''); setReportItem(''); setReportPlace(''); setReportDate(''); setAttendees([{ name: '', role: '', department: '' }]); setReportError(''); setReportSuggestions(null); setReportReviewed(false)
       setNotice('Proceso restablecido. Ya puedes cargar un nuevo inventario y sus evidencias.')
     } catch (cause) { setError((cause as Error).message) } finally { setBusy(false) }
   }
@@ -217,6 +257,7 @@ export default function EquipmentEvidencePage() {
         {fileErrors[zone.kind] && <p className="evidence-error" role="alert">{fileErrors[zone.kind]}</p>}
       </section>
     })}</div>
+    <section className="evidence-panel evidence-report-template"><div><h2>4 · Formato Word de visita</h2><p>Sube el formato .docx para completar lugar, fecha y asistentes a partir de la planilla revisada. Si tu archivo termina en .doc, guárdalo primero como .docx en Word.</p></div><label className="evidence-upload"><UploadCloud size={17} /> {batch?.report_template ? 'Reemplazar formato Word' : 'Subir formato Word'}<input type="file" accept=".doc,.docx" disabled={busy || reportBusy || processing || PAGES_DEMO} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadReportTemplate(file); event.target.value = '' }} /></label>{batch?.report_template && <div className="evidence-uploaded" role="status"><strong><CheckCircle2 size={17} /> Formato Word cargado</strong><span>{batch.report_template.name}</span></div>}{reportError && <p className="evidence-error" role="alert">{reportError}</p>}</section>
     <section className="evidence-panel"><div className="evidence-panel-head"><div><h2>Archivos del lote</h2><p>{batch?.files.length || 0} archivos · {batch?.rows.length || 0} registros</p></div><button className="evidence-secondary evidence-reset-button" disabled={!batch || busy || processing || PAGES_DEMO} onClick={() => void resetProcess()}><RotateCw size={16} /> Restablecer proceso</button></div>
       <div className="evidence-unify"><div className="evidence-actions"><button className="evidence-primary evidence-unify-button" disabled={!canUnify} onClick={() => void unify()}><CheckCircle2 size={18} /> UNIFICAR ARCHIVOS</button><button className="evidence-secondary evidence-word-button" disabled={busy || !canDownload} onClick={() => void download('docx')}><Download size={17} /> DESCARGAR WORD (.docx)</button><button className="evidence-secondary evidence-pdf-button" disabled={busy || !canDownload} onClick={() => void download('pdf')}><Download size={17} /> DESCARGAR PDF (.pdf)</button></div><p className="evidence-selection-summary">Se unirán <strong>{selected.length} procesos completos</strong> de {batch?.rows.length || 0} registros. {pending.length > 0 && `${pending.length} requieren atención.`} {!!batch?.unlinked.length && `${batch.unlinked.length} archivos siguen sin asociar.`}</p><div className="evidence-process" aria-live="polite"><div className="evidence-process-label"><strong>{processTitle}</strong><span>{batch?.job.progress || 0}%</span></div><div className="evidence-process-track" role="progressbar" aria-label="Avance de unificación" aria-valuemin={0} aria-valuemax={100} aria-valuenow={batch?.job.progress || 0}><i style={{ width: `${batch?.job.progress || 0}%` }} /></div>{processing && <small>{batch?.job.message}</small>}{batch?.job.state === 'ready' && !canDownload && <small>La selección cambió. Pulsa UNIFICAR ARCHIVOS para generar los nuevos documentos.</small>}{batch?.job.state === 'ready' && canDownload && <small>Word y PDF listos para descargar.</small>}{batch?.job.state === 'error' && <small className="evidence-error">{batch.job.message}</small>}{!batch?.files.some(file => file.kind === 'sheet') && <small>Necesitas el archivo maestro Excel para identificar los puntos SIAC.</small>}</div></div>
       {!!pending.length && <details className="evidence-pending"><summary>Registros pendientes: {pending.length} · Ver evidencias faltantes</summary><ul>{pending.map(row => <li key={`${row.item}-${row.source_row}`}>{missingEvidence(row)}</li>)}</ul></details>}
@@ -229,6 +270,18 @@ export default function EquipmentEvidencePage() {
       <div className="evidence-table-wrap"><table><thead><tr><th>Elegir</th><th>Ítem</th><th>Placa</th><th>Punto SIAC</th><th>Fotos</th><th>PDF</th><th>Estado</th><th>Revisar</th></tr></thead><tbody>{filtered.map(row => <tr key={`${row.item}-${row.source_row}`}><td><input type="checkbox" aria-label={`Seleccionar ítem ${row.item}`} checked={selected.includes(row.item)} disabled={row.status !== 'completo' || processing} onChange={event => { setAutoSelect(false); setSelected(previous => event.target.checked ? [...previous, row.item] : previous.filter(item => item !== row.item)); setSelectionDirty(true) }} /></td><td>{row.item}</td><td>{row.plate}</td><td>{row.point}</td><td>{row.photos.length}</td><td>{row.attendance.length}</td><td><span className={`evidence-status ${row.status === 'completo' ? 'ok' : 'warn'}`}>{row.status}</span></td><td><div className="evidence-row-review">{row.issues.length > 0 && <span>{row.issues.join(', ')}</span>}{(row.photos.length > 0 || row.attendance.length > 0) && <button className="evidence-text-button" onClick={() => { const file = [...row.photos, ...row.attendance].find(entry => entry.issue) || row.attendance[0] || row.photos[0]; if (file) void openPreview(file) }}>Ver evidencia</button>}</div></td></tr>)}</tbody></table></div>
       {!!batch?.unlinked.length && <div className="evidence-unlinked"><h3>Archivos sin asociar · {batch.unlinked.length}</h3><p>El nombre no coincide exactamente con el ítem y el punto del Excel. Asigna cada archivo al registro correcto o corrige su nombre y vuelve a cargarlo. Si un ítem aparece repetido, corrige primero el inventario para evitar cruces ambiguos.</p>{batch.unlinked.map(file => <div key={file.id}><span>{file.name}</span><select aria-label={`Asociar ${file.name}`} value="" onChange={event => void updateFile(file, { linked_item: event.target.value })}><option value="">Asignar a un ítem…</option>{batch.rows.filter(row => row.item && !row.issues.includes('Ítem duplicado')).map(row => <option key={row.source_row} value={row.item}>{row.item} · {row.point}</option>)}</select><button className="evidence-icon" onClick={() => void removeFile(file)}><Trash2 size={16} /></button></div>)}</div>}
     </section>
+    <section className="evidence-panel evidence-report-builder"><div><h2>Informe Word por punto SIAC</h2><p>Consulta la planilla PDF y confirma los datos escritos a mano antes de generar el informe. La planilla original se anexará al Word.</p></div><label>Punto con planilla<select value={reportItem} onChange={event => { const item = event.target.value; const row = batch?.rows.find(row => row.item === item); setReportItem(item); setReportPlace(row ? `Punto SIAC ${row.point}` : ''); setReportDate(''); setAttendees([{ name: '', role: '', department: '' }]); setReportError(''); setReportSuggestions(null); setReportReviewed(false) }}><option value="">Selecciona un punto…</option>{batch?.rows.filter(row => row.item && row.attendance.length && batch.rows.filter(other => other.item === row.item).length === 1).map(row => <option key={row.source_row} value={row.item}>{row.item} · {row.point}</option>)}</select></label>{reportItem && <><div className="evidence-report-fields"><label>Lugar<input value={reportPlace} onChange={event => { setReportPlace(event.target.value); setReportReviewed(false) }} /></label><label>Fecha<input type="date" value={reportDate} onChange={event => { setReportDate(event.target.value); setReportReviewed(false) }} /></label></div><div className="evidence-report-attendees"><h3>Asistentes</h3>{attendees.map((person, index) => <div className="evidence-report-person" key={index}><input aria-label={`Nombre del asistente ${index + 1}`} placeholder="Nombre completo" value={person.name} onChange={event => { setReportReviewed(false); setAttendees(previous => previous.map((entry, i) => i === index ? { ...entry, name: event.target.value } : entry)) }} /><input aria-label={`Cargo del asistente ${index + 1}`} placeholder="Cargo o rol" value={person.role} onChange={event => { setReportReviewed(false); setAttendees(previous => previous.map((entry, i) => i === index ? { ...entry, role: event.target.value } : entry)) }} /><input aria-label={`Dependencia del asistente ${index + 1}`} placeholder="Dependencia" value={person.department} onChange={event => { setReportReviewed(false); setAttendees(previous => previous.map((entry, i) => i === index ? { ...entry, department: event.target.value } : entry)) }} /><button className="evidence-icon" aria-label={`Quitar asistente ${index + 1}`} disabled={attendees.length === 1} onClick={() => { setReportReviewed(false); setAttendees(previous => previous.filter((_, i) => i !== index)) }}><X size={16} /></button></div>)}<button className="evidence-secondary" onClick={() => { setReportReviewed(false); setAttendees(previous => [...previous, { name: '', role: '', department: '' }]) }}>Añadir asistente</button></div><div className="evidence-actions"><button className="evidence-secondary" onClick={() => { const file = batch?.rows.find(row => row.item === reportItem)?.attendance[0]; if (file) void openPreview(file) }}>Ver planilla de asistencia</button><button className="evidence-primary" disabled={!batch?.report_template || reportBusy} onClick={() => void downloadReport()}><Download size={17} /> Descargar informe Word</button></div>{!batch?.report_template && <small>Sube el formato Word para habilitar la descarga.</small>}</>}</section>
+    {reportItem && <section className="evidence-panel evidence-report-review">
+      <h2>Lectura de la planilla y revisión</h2>
+      <button className="evidence-secondary" disabled={reportBusy} onClick={() => batch && void readReportSuggestions(reportItem, batch.id)}>{reportBusy ? 'Leyendo planilla…' : 'Intentar leer la planilla automáticamente'}</button>
+      {reportSuggestions && <><p>Posibles asistentes: {reportSuggestions.attendees.length}. Todos requieren revisión.</p>
+        {reportSuggestions.warnings.map(message => <p className="evidence-alert" key={message}>{message}</p>)}
+        {reportSuggestions.attendees.length > 0 && <><ul>{reportSuggestions.attendees.map((person, index) => <li key={`${person.name}-${index}`}>{person.name} <strong>· Por confirmar</strong></li>)}</ul><button className="evidence-secondary" onClick={() => { setAttendees(reportSuggestions.attendees.map(person => ({ name: person.name, role: '', department: '' }))); setReportReviewed(false) }}>Copiar sugerencias al formulario</button></>}
+        {reportSuggestions.date && <p>Fecha sugerida: {reportSuggestions.date}. Confírmala en la planilla.</p>}
+      </>}
+      <label className="evidence-confirm"><input type="checkbox" checked={reportReviewed} onChange={event => setReportReviewed(event.target.checked)} /> Revisé la planilla original y corregí lugar, fecha y asistentes.</label>
+      {reportError && <p className="evidence-error" role="alert">{reportError}</p>}
+    </section>}
     {preview && <div className="evidence-modal" role="dialog" aria-modal="true" aria-label={`Vista previa de ${preview.file.name}`}><div className="evidence-preview"><header><div><strong>{preview.file.name}</strong><small>{preview.file.kind === 'attendance' ? `Página ${preview.page + 1} de ${preview.file.pages}` : 'Fotografía'}</small></div><button onClick={() => setPreview(null)} aria-label="Cerrar vista previa"><X /></button></header><div className="evidence-preview-image"><img src={preview.url} alt={`Vista previa de ${preview.file.name}`} /></div><footer>{preview.file.kind === 'attendance' && <><button disabled={preview.page === 0} onClick={() => void openPreview(preview.file, preview.page - 1)}>Anterior</button><button disabled={preview.page + 1 >= (preview.file.pages || 0)} onClick={() => void openPreview(preview.file, preview.page + 1)}>Siguiente</button></>}<button onClick={async () => { if (!batch) return; const angle = preview.file.kind === 'attendance' ? preview.file.rotations?.[preview.page] || 0 : preview.file.rotation || 0; const updated = await request<Batch>(`/evidence/batches/${batch.id}/files/${preview.file.id}`, 'PATCH', { rotation: (angle + 90) % 360, ...(preview.file.kind === 'attendance' ? { page: preview.page } : {}) }); setBatch(updated); const file = updated.files.find(item => item.id === preview.file.id) || preview.file; const response = await apiResponse(`/evidence/batches/${batch.id}/files/${file.id}/preview?page=${preview.page}`, 'GET'); setPreview({ file, page: preview.page, url: URL.createObjectURL(await response.blob()) }) }}><RotateCw size={16} /> Girar 90°</button>{preview.file.issue === 'Revisar orientación' && <button onClick={() => void updateFile(preview.file, { rotation: preview.file.rotations?.[preview.page] || 0, page: preview.page })}>Confirmar orientación</button>}<select aria-label="Reasignar archivo" value={preview.file.linked_item || ''} onChange={event => void updateFile(preview.file, { linked_item: event.target.value })}><option value="">Asociación automática</option>{batch?.rows.map(row => <option key={row.item} value={row.item}>{row.item} · {row.point}</option>)}</select><button onClick={() => void updateFile(preview.file, { linked_item: '' })}>Desvincular</button><button onClick={() => void updateFile(preview.file, { order: (preview.file.order || 0) - 1 })}>Subir orden</button><button onClick={() => void updateFile(preview.file, { order: (preview.file.order || 0) + 1 })}>Bajar orden</button></footer></div></div>}
     <p className="evidence-footer"><CheckCircle2 size={15} /> Los originales permanecen intactos. El lote vence automáticamente y puede eliminarse en cualquier momento.</p>
   </div>

@@ -42,6 +42,8 @@ La CLI debe reutilizar la aplicación vinculada en `.fastapicloud` en los despli
 
 El consolidador usa `SIAC_EVIDENCE_ENABLED=true` y `SIAC_EVIDENCE_STORAGE_DIR=/tmp/siac_evidence_batches` en FastAPI Cloud, con límites de 10 MB por archivo y 50 MB por lote. Los lotes en `/tmp` son temporales y pueden desaparecer al reiniciar, escalar a cero o redesplegar la aplicación; termina y descarga cada unificación en la misma sesión. No uses esta carpeta como archivo permanente.
 
+Para generar un informe de visita, sube un formato Word `.docx` que contenga una tabla con los encabezados `Lugar`, `Fecha` y `Asistentes`. Los formatos antiguos `.doc` deben guardarse como `.docx` en Word antes de subirlos; el servidor no tiene Microsoft Word ni LibreOffice. Selecciona el punto con planilla PDF asociada, usa la lectura automática como apoyo y revisa los nombres escritos a mano, el lugar y la fecha contra la planilla original. Confirma la revisión antes de descargar. El informe conserva la plantilla, sustituye esos campos y adjunta imágenes de la planilla; revisa también cualquier texto fijo del formato que corresponda a otra visita. Ni el formato ni las planillas se guardan en Neon: permanecen en el lote temporal.
+
 ## Verificación
 
 Abrir la URL HTTPS que devuelve la CLI, comprobar la interfaz, `/api/v1/health` y `/api/v1/health/database`. Iniciar sesión con una cuenta de prueba, cerrar sesión y repetir después de un reinicio para comprobar persistencia. Probar únicamente documentos sintéticos y pequeños: Nano tiene 500 MiB y las conversiones grandes pueden superar ese límite. Las conversiones Word/Excel/PowerPoint a PDF requieren LibreOffice, que no está instalado en FastAPI Cloud Hobby.

@@ -445,7 +445,7 @@ def summary(batch: dict) -> dict:
         rows.append({**row, "issues": issues, "photos": sorted(photos, key=lambda f: (f.get("order", 0), files.index(f))), "attendance": sorted(attendance, key=lambda f: (f.get("order", 0), files.index(f))), "status": status})
     linked = {f["id"] for row in rows for f in row["photos"] + row["attendance"]}
     unlinked = [f for f in files if f["kind"] != "sheet" and f["id"] not in linked]
-    return {"id": batch["id"], "files": files, "rows": rows, "unlinked": unlinked, "sheet_mapping": batch["sheet_mapping"], "job": batch.get("job", {"state": "idle", "progress": 0, "message": "", "items": []})}
+    return {"id": batch["id"], "files": files, "rows": rows, "unlinked": unlinked, "sheet_mapping": batch["sheet_mapping"], "report_template": batch.get("report_template"), "job": batch.get("job", {"state": "idle", "progress": 0, "message": "", "items": []})}
 
 
 def render_photo(path: Path, rotation: int = 0) -> Image.Image:
