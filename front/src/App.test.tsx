@@ -20,6 +20,9 @@ test('el menú de Conocimiento despliega secciones y conserva la opción activa'
   sessionStorage.setItem('sigma_name', 'Alexander Sabogal')
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
   act(() => root.render(<MemoryRouter initialEntries={['/knowledge?section=overview']}><App /></MemoryRouter>))
+  const sidebarText = container.querySelector('.sidebar')!.textContent!
+  expect(sidebarText.indexOf('Herramientas PDF')).toBeLessThan(sidebarText.indexOf('USUARIOS SIAC'))
+  expect(sidebarText.indexOf('USUARIOS SIAC')).toBeLessThan(sidebarText.indexOf('Alexander Sabogal'))
   expect(container.querySelectorAll('.knowledge-subnav-link')).toHaveLength(7)
   const link = [...container.querySelectorAll<HTMLAnchorElement>('.knowledge-subnav-link')].find(item => item.textContent === 'Entidades')!
   act(() => link.click())

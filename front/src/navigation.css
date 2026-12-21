@@ -68,3 +68,5 @@
 .collapsed .knowledge-subnav{display:none}
 @media(max-width:900px){.collapsed .knowledge-subnav{display:grid}}
 @media(min-width:901px){.knowledge-page .knowledge-tabs{display:none}}
+.user-group-label{margin:18px 3px 5px;padding:17px 12px 0;border-top:1px solid #ffffff35;color:#c5dafa}
+.sidebar .colleague-nav{margin-top:0;padding-top:0;border-top:0}
