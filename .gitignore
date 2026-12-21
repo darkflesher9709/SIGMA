@@ -24,6 +24,7 @@ users.json
 *.key
 uploads/
 private/
+backend/private/
 knowledge/private/
 backend/app/knowledge_seed/
 .tools/

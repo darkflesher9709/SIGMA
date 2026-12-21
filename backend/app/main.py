@@ -12,6 +12,7 @@ from app.agents.knowledge.store import documents as knowledge_documents
 from app.agents.knowledge.store import import_document as import_knowledge_document
 from app.agents.knowledge.store import migrate as migrate_knowledge
 from app.api.agent05 import router as agent05_router
+from app.api.evidence import router as evidence_router
 from app.api.pdf_tools import router as pdf_tools_router
 from app.core.config import get_settings
 from app.repositories.accounts import connect as database_connect
@@ -22,9 +23,10 @@ settings = get_settings()
 backend_dist = Path(__file__).resolve().parent / "static"
 frontend_dist = backend_dist if (backend_dist / "index.html").is_file() else Path(__file__).resolve().parents[2] / "front" / "dist"
 app = FastAPI(title="SIAC IA v1.0", description="Plataforma independiente de demostración. No oficial.", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 app.include_router(pdf_tools_router)
 app.include_router(agent05_router)
+app.include_router(evidence_router)
 if settings.database_url:
     @app.on_event("startup")
     def initialize_database() -> None:

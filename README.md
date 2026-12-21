@@ -13,6 +13,7 @@ Plataforma local e independiente de demostración. No es una aplicación oficial
 - Backend FastAPI con Swagger en `/docs`, autenticación, panel general, Agente 05 y herramientas PDF.
 - Frontend React, Vite y TypeScript en la carpeta `front`, con tema oscuro, tema claro, menú adaptable y el Agente 05 de Alexander Sabogal.
 - Centro de gestión documental con veintiuna herramientas locales de PDF y Office. Los iconos usan colores distintos para facilitar su identificación.
+- Consolidador local de evidencias de entrega de equipos para Victoria, con Excel, fotos y planillas PDF. Consulta [la guía de evidencias](docs/evidencias-victoria.md).
 - El Agente 05 ofrece búsqueda documental, consulta de fuentes, simulación orientativa y Academia SIAC. Los agentes 01 a 04 fueron retirados.
 - Credenciales locales en `backend/.env`: el usuario y contraseña iniciales solicitados están configurados en este equipo. La contraseña se guarda como hash PBKDF2, no en el código ni en Git.
 

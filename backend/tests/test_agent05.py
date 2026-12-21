@@ -1,11 +1,12 @@
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.agents.knowledge import local_store
 from app.agents.knowledge.ingest import clean, extract_records, normalize
 from app.agents.knowledge.rules import simulate
 from app.main import app
-from fastapi.testclient import TestClient
 
 DOCUMENT_ROOT = Path(r"C:\Users\Usuario\Downloads")
 

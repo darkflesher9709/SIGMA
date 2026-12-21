@@ -12,6 +12,11 @@ class Settings(BaseSettings):
     sigma_serve_frontend: bool = False
     database_url: str = ""
     siac_knowledge_admin_username: str = ""
+    siac_evidence_allowed_users: str = ""
+    siac_evidence_enabled: bool = False
+    siac_evidence_max_file_mb: int = 25
+    siac_evidence_max_batch_mb: int = 250
+    siac_evidence_ttl_hours: int = 24
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
