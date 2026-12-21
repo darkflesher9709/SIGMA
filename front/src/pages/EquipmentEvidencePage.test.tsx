@@ -67,13 +67,13 @@ test('unifica los puntos completos antes de habilitar PDF y Word', async () => {
   expect(downloadWord.hasAttribute('disabled')).toBe(true)
 })
 
-test('muestra los tres botones deshabilitados desde el ingreso sin archivos', async () => {
+test('muestra los botones deshabilitados desde el ingreso sin archivos', async () => {
   await act(async () => { root.unmount() })
   sessionStorage.removeItem('siac_evidence_batch')
   root = createRoot(container)
   await act(async () => { root.render(<EquipmentEvidencePage />) })
   const panel = [...container.querySelectorAll('section.evidence-panel')].find(item => item.textContent?.includes('Archivos del lote'))!
-  const labels = ['UNIFICAR ARCHIVOS', 'DESCARGAR WORD (.docx)', 'DESCARGAR PDF (.pdf)']
+  const labels = ['UNIFICAR ARCHIVOS', 'DESCARGAR WORD DE EVIDENCIAS', 'DESCARGAR INFORME WORD COMPLETO', 'DESCARGAR PDF (.pdf)']
   const buttons = [...panel.querySelectorAll('button')].filter(item => labels.some(label => item.textContent?.trim() === label))
   expect(buttons.map(item => item.textContent?.trim())).toEqual(labels)
   expect(buttons.every(item => item.disabled)).toBe(true)
