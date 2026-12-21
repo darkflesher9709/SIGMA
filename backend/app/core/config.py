@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     siac_evidence_max_file_mb: int = 25
     siac_evidence_max_batch_mb: int = 250
     siac_evidence_ttl_hours: int = 24
+    siac_evidence_storage_dir: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

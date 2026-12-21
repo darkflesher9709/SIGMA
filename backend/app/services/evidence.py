@@ -26,7 +26,8 @@ from reportlab.pdfgen import canvas
 
 from app.core.config import get_settings
 
-ROOT = Path(__file__).resolve().parents[2] / "private" / "evidence_batches"
+_storage_dir = get_settings().siac_evidence_storage_dir
+ROOT = Path(_storage_dir).expanduser() if _storage_dir else Path(__file__).resolve().parents[2] / "private" / "evidence_batches"
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 PDF_EXT = {".pdf"}
 XLSX_EXT = {".xlsx"}

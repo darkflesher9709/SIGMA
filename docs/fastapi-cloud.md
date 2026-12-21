@@ -1,6 +1,6 @@
 # SIGMA AI en FastAPI Cloud y Neon
 
-Esta guía prepara una demostración con datos ficticios. El backend y el frontend comparten un dominio HTTPS de FastAPI Cloud; PostgreSQL de Neon guarda cuentas adicionales. No se almacenan cargas PDF, resultados ni registros de peticiones.
+Esta guía prepara una demostración con datos ficticios. El backend y el frontend comparten un dominio HTTPS de FastAPI Cloud; PostgreSQL de Neon guarda cuentas adicionales. El consolidador de evidencias puede procesar archivos temporales en el servidor, sin guardarlos en Neon.
 
 ## Planes gratuitos verificados el 7 de diciembre de 2026
 
@@ -39,6 +39,8 @@ cd 'C:\PROYECTOS ALEXANDER\SIGMA\backend'
 ```
 
 La CLI debe reutilizar la aplicación vinculada en `.fastapicloud` en los despliegues siguientes. Si propone un plan con cobro o exige tarjeta, detener ese paso.
+
+El consolidador usa `SIAC_EVIDENCE_ENABLED=true` y `SIAC_EVIDENCE_STORAGE_DIR=/tmp/siac_evidence_batches` en FastAPI Cloud, con límites de 10 MB por archivo y 50 MB por lote. Los lotes en `/tmp` son temporales y pueden desaparecer al reiniciar, escalar a cero o redesplegar la aplicación; termina y descarga cada unificación en la misma sesión. No uses esta carpeta como archivo permanente.
 
 ## Verificación
 
