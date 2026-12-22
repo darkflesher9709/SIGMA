@@ -1,4 +1,5 @@
 import io
+import zipfile
 from types import SimpleNamespace
 
 import pytest
@@ -65,7 +66,7 @@ def test_visit_report_keeps_template_and_requires_reviewed_data():
     batch = evidence.create_batch("victoria")
     evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((2, "2250588_USAQUEN")))
     evidence.add_file(batch, "attendance", "2. USAQUEN.pdf", pdf_bytes())
-    with pytest.raises(evidence.EvidenceError, match=".docx"):
+    with pytest.raises(evidence.EvidenceError, match="Word"):
         visit_reports.save_template(batch, "antiguo.doc", b"old")
     state = visit_reports.save_template(batch, "formato.docx", report_template_bytes())
     assert state["report_template"]["name"] == "formato.docx"
@@ -270,3 +271,127 @@ def test_replace_upload_confirms_new_file_and_preserves_old_on_error(monkeypatch
         app.dependency_overrides[require_user] = lambda: "intruso"
         new_id = replaced.json()["files"][0]["id"]
         assert client.put(f"{root}/files/{new_id}", files={"file": ("otro.xlsx", workbook((4, "123_OTRO")))}).status_code == 403
+
+
+def test_four_evidences_create_one_word_report_for_selected_points(monkeypatch):
+    monkeypatch.setattr(visit_reports, "convert_report_pdf", lambda batch: False)
+    template = Document()
+    template.add_paragraph("Punto SIAC ANTERIOR")
+    table = template.add_table(rows=5, cols=6)
+    table.cell(0, 0).text, table.cell(0, 1).text = "Lugar", "Punto SIAC ANTERIOR"
+    table.cell(1, 0).text, table.cell(1, 1).text = "Fecha", "01/01/2020"
+    table.cell(2, 0).text, table.cell(2, 1).text = "Asistentes", "Nombre"
+    table.cell(3, 0).text, table.cell(3, 1).text = "Asistentes", "Nombre anterior"
+    table.cell(4, 0).text = "Compromisos"
+    stream = io.BytesIO()
+    template.save(stream)
+
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((1, "111_TEUSAQUILLO"), (2, "222_USAQUEN")))
+    for item, point in ((1, "TEUSAQUILLO"), (2, "USAQUEN")):
+        evidence.add_file(batch, "photo", f"{item}. {point}.jpg", image_bytes("blue" if item == 1 else "green"))
+        evidence.add_file(batch, "attendance", f"{item}. {point}.pdf", pdf_bytes(1, point))
+    visit_reports.save_template(batch, "formato.docx", stream.getvalue())
+    evidence.start_unify(batch, ["1", "2"])
+    evidence.run_unify(batch["id"], "victoria")
+    result = evidence.load_batch(batch["id"], "victoria")
+    assert result["job"]["state"] == "partial"
+    assert result["job"]["progress"] == 99
+    assert result["job"]["report_ready"] is True
+    report = Document(evidence.output_file(result, "report"))
+    assert len(report.tables) == 2
+    assert len(report.inline_shapes) == 4
+    assert [table.cell(0, 1).text for table in report.tables] == ["Punto SIAC TEUSAQUILLO", "Punto SIAC USAQUEN"]
+    assert all("PENDIENTE" in table.cell(1, 1).text for table in report.tables)
+    assert all("Nombre anterior" not in table.cell(3, 1).text for table in report.tables)
+
+
+def test_locality_sheet_matches_exact_names_and_keeps_duplicate_plates():
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["LOCALIDADES DE EQUIPOS", "PLACA DE EQUIPO "])
+    sheet.append(["ENGATIVA", "2250637"])
+    sheet.append(["SUPERCADE ENGATIVA", "2250510"])
+    sheet.append(["TEUSAQUILLO", "2250654"])
+    sheet.append(["RAFAEL URIBE URIBE", "2250654"])
+    stream = io.BytesIO()
+    book.save(stream)
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "entrega.xlsx", stream.getvalue())
+    evidence.add_file(batch, "photo", "ENGATIVÁ(1).jpg", image_bytes())
+    state = evidence.add_file(batch, "attendance", "EC ENGATIVÁ.pdf", pdf_bytes())
+    engativa = next(row for row in state["rows"] if row["point"] == "ENGATIVA")
+    supercade = next(row for row in state["rows"] if row["point"] == "SUPERCADE ENGATIVA")
+    assert engativa["plate"] == "2250637" and engativa["status"] == "completo"
+    assert not supercade["photos"] and not supercade["attendance"]
+    assert len(state["rows"]) == 4
+    assert all("Placa repetida" in row["warnings"][0] for row in state["rows"] if row["plate"] == "2250654")
+
+
+def test_institutional_review_is_private_and_invalidates_previous_output(monkeypatch):
+    template = Document()
+    table = template.add_table(rows=4, cols=2)
+    for index, label in enumerate(("Lugar", "Fecha", "Asistentes", "Asistentes")):
+        table.cell(index, 0).text = label
+    table.cell(2, 1).text = "Nombre"
+    stream = io.BytesIO()
+    template.save(stream)
+    monkeypatch.setattr(visit_reports, "_is_institutional", lambda document: True)
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((2, "2250588_USAQUEN")))
+    evidence.add_file(batch, "photo", "2. USAQUEN.jpg", image_bytes())
+    evidence.add_file(batch, "attendance", "2. USAQUEN.pdf", pdf_bytes(1))
+    visit_reports.save_template(batch, "formato.docx", stream.getvalue())
+    evidence.start_unify(batch, ["2"])
+    evidence.run_unify(batch["id"], "victoria")
+    batch = evidence.load_batch(batch["id"], "victoria")
+    assert batch["job"]["state"] in {"ready", "partial"}
+    review = {"place": "Sede confirmada", "date": "2026-12-10", "topic": "Entrega", "responsible": "Persona confirmada", "attendees": []}
+    saved = visit_reports.save_review(batch, "2", review)
+    assert saved["job"]["state"] == "idle"
+    assert saved["report_reviews"]["2"]["responsible"] == "Persona confirmada"
+    with pytest.raises(evidence.EvidenceError):
+        evidence.output_file(batch, "report")
+    with pytest.raises(PermissionError):
+        evidence.load_batch(batch["id"], "otro usuario")
+
+
+def test_institutional_batch_exports_separate_reports_in_zip(monkeypatch):
+    template = Document()
+    table = template.add_table(rows=4, cols=2)
+    for index, label in enumerate(("Lugar", "Fecha", "Asistentes", "Asistentes")):
+        table.cell(index, 0).text = label
+    table.cell(2, 1).text = "Nombre"
+    stream = io.BytesIO()
+    template.save(stream)
+    monkeypatch.setattr(visit_reports, "_is_institutional", lambda document: True)
+
+    def separate_report(batch, items):
+        document = Document()
+        document.add_paragraph(f"Punto {items[0]}")
+        output = io.BytesIO()
+        document.save(output)
+        return output.getvalue()
+
+    def convert(batch, source, target):
+        target.write_bytes(pdf_bytes(1, source.stem))
+        return True
+
+    monkeypatch.setattr(visit_reports, "generate_automatic", separate_report)
+    monkeypatch.setattr(visit_reports, "convert_report_pdf", convert)
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((1, "111_TEUSAQUILLO"), (2, "222_USAQUEN")))
+    for item, point in ((1, "TEUSAQUILLO"), (2, "USAQUEN")):
+        evidence.add_file(batch, "photo", f"{item}. {point}.jpg", image_bytes("blue" if item == 1 else "green"))
+        evidence.add_file(batch, "attendance", f"{item}. {point}.pdf", pdf_bytes(1, point))
+    visit_reports.save_template(batch, "formato.docx", stream.getvalue())
+    evidence.start_unify(batch, ["1", "2"])
+    evidence.run_unify(batch["id"], "victoria")
+    result = evidence.load_batch(batch["id"], "victoria")
+    assert result["job"]["state"] == "ready" and result["job"]["report_zip_ready"]
+    with zipfile.ZipFile(evidence.output_file(result, "report-zip")) as archive:
+        names = archive.namelist()
+        assert len(names) == 4
+        assert sum(name.endswith(".docx") for name in names) == 2
+        assert sum(name.endswith(".pdf") for name in names) == 2
+        assert {Document(io.BytesIO(archive.read(name))).paragraphs[0].text for name in names if name.endswith(".docx")} == {"Punto 1", "Punto 2"}

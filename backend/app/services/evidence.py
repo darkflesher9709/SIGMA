@@ -11,6 +11,7 @@ import shutil
 import time
 import unicodedata
 import uuid
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -50,6 +51,15 @@ def point_from_filename(filename: str) -> tuple[str, str] | None:
     if not match:
         return None
     return str(int(match.group(1))), normalize(match.group(2))
+
+
+def locality_from_filename(filename: str, kind: str, strip_copy: bool = False) -> str:
+    stem = Path(filename).stem.strip()
+    if kind == "attendance":
+        stem = re.sub(r"^EC[\s._-]+", "", stem, flags=re.IGNORECASE)
+    if strip_copy and kind == "photo":
+        stem = re.sub(r"\s*\(\d+\)$", "", stem).strip()
+    return normalize(stem)
 
 
 def split_plate_point(value: object) -> tuple[str, str]:
@@ -141,11 +151,16 @@ def _ensure_editable(batch: dict) -> None:
         raise EvidenceError("Espera a que termine la unificación")
 
 
-def _invalidate_output(batch: dict) -> None:
+def _invalidate_output(batch: dict, *, clear_reviews: bool = True) -> None:
     _ensure_editable(batch)
     for kind in ("pdf", "docx"):
         (_path(batch["id"]) / f"unified.{kind}").unlink(missing_ok=True)
     (_path(batch["id"]) / "report.docx").unlink(missing_ok=True)
+    (_path(batch["id"]) / "report.pdf").unlink(missing_ok=True)
+    (_path(batch["id"]) / "report-archive.zip").unlink(missing_ok=True)
+    shutil.rmtree(_path(batch["id"]) / "reports", ignore_errors=True)
+    if clear_reviews:
+        batch.pop("report_reviews", None)
     batch["job"] = {"state": "idle", "progress": 0, "message": "", "items": []}
 
 
@@ -224,9 +239,9 @@ def parse_sheet(data: bytes, mapping: dict | None = None) -> tuple[list[dict], d
                     labels = [normalize(cell.value) for cell in row]
                     item = next((i + 1 for i, label in enumerate(labels) if label in {"no", "numero", "item", "n"}), 0)
                     combined = next((i + 1 for i, label in enumerate(labels) if "listadoequipos" in label or ("placa" in label and "punto" in label)), 0)
-                    plate = next((i + 1 for i, label in enumerate(labels) if label == "placa"), 0)
-                    point = next((i + 1 for i, label in enumerate(labels) if label in {"punto", "puntosiac"}), 0)
-                    if item and (combined or (plate and point)):
+                    plate = next((i + 1 for i, label in enumerate(labels) if label == "placa" or label.startswith("placadeequipo")), 0)
+                    point = next((i + 1 for i, label in enumerate(labels) if label in {"punto", "puntosiac"} or label.startswith("localidadesdeequipos")), 0)
+                    if (item and (combined or (plate and point))) or (plate and point):
                         found = (candidate, row[0].row, item, combined, plate, point)
                         break
                 if found:
@@ -243,8 +258,10 @@ def parse_sheet(data: bytes, mapping: dict | None = None) -> tuple[list[dict], d
                 continue
             def cell(column: int, row_values: tuple = values) -> object:
                 return row_values[column - 1] if 0 < column <= len(row_values) else ""
-            raw_item = str(cell(item_col) or "").strip()
-            if re.fullmatch(r"\d+(?:\.0)?", raw_item):
+            raw_item = str(cell(item_col) or "").strip() if item_col else ""
+            if not item_col:
+                item = str(source_row)
+            elif re.fullmatch(r"\d+(?:\.0)?", raw_item):
                 item = str(int(float(raw_item)))
             else:
                 item = raw_item
@@ -269,6 +286,15 @@ def parse_sheet(data: bytes, mapping: dict | None = None) -> tuple[list[dict], d
         for row in rows:
             if row["item"] and counts[row["item"]] > 1 and "Ítem duplicado" not in row["issues"]:
                 row["issues"].append("Ítem duplicado")
+        point_counts: dict[str, int] = {}
+        plate_counts: dict[str, int] = {}
+        for row in rows:
+            point_counts[normalize(row["point"])] = point_counts.get(normalize(row["point"]), 0) + 1
+            plate_counts[row["plate"]] = plate_counts.get(row["plate"], 0) + 1
+        for row in rows:
+            if point_counts[normalize(row["point"])] > 1:
+                row["issues"].append("Localidad repetida: requiere asociación manual")
+            row["warnings"] = ["Placa repetida en distintas localidades"] if plate_counts[row["plate"]] > 1 else []
         return rows, effective
     finally:
         workbook.close()
@@ -418,6 +444,10 @@ def update_file(batch: dict, file_id: str, linked_item: str | None = None, rotat
 def summary(batch: dict) -> dict:
     rows = []
     files = batch["files"]
+    point_counts: dict[str, int] = {}
+    for candidate in batch["rows"]:
+        key = normalize(candidate["point"])
+        point_counts[key] = point_counts.get(key, 0) + 1
     for row in batch["rows"]:
         photos, attendance, issues = [], [], list(row["issues"])
         for entry in files:
@@ -425,10 +455,17 @@ def summary(batch: dict) -> dict:
                 continue
             parsed = point_from_filename(entry["name"])
             inferred = parsed and parsed == (row["item"], normalize(row["point"]))
+            if not inferred and point_counts[normalize(row["point"])] == 1:
+                full_name = locality_from_filename(entry["name"], entry["kind"])
+                inferred = full_name == normalize(row["point"])
+                if not inferred and entry["kind"] == "photo":
+                    inferred = locality_from_filename(entry["name"], entry["kind"], strip_copy=True) == normalize(row["point"])
             if (row["item"] and entry["linked_item"] == row["item"]) or (entry["linked_item"] is None and inferred):
                 (photos if entry["kind"] == "photo" else attendance).append(entry)
                 if entry.get("issue"):
                     issues.append(f"{entry['name']}: {entry['issue']}")
+        if photos and attendance and all(file.get("linked_item") == row["item"] for file in photos + attendance):
+            issues = [issue for issue in issues if not issue.startswith("Localidad repetida")]
         if issues:
             status = "requiere revisión"
         elif photos and attendance:
@@ -446,7 +483,7 @@ def summary(batch: dict) -> dict:
         rows.append({**row, "issues": issues, "photos": sorted(photos, key=lambda f: (f.get("order", 0), files.index(f))), "attendance": sorted(attendance, key=lambda f: (f.get("order", 0), files.index(f))), "status": status})
     linked = {f["id"] for row in rows for f in row["photos"] + row["attendance"]}
     unlinked = [f for f in files if f["kind"] != "sheet" and f["id"] not in linked]
-    return {"id": batch["id"], "files": files, "rows": rows, "unlinked": unlinked, "sheet_mapping": batch["sheet_mapping"], "report_template": batch.get("report_template"), "job": batch.get("job", {"state": "idle", "progress": 0, "message": "", "items": []})}
+    return {"id": batch["id"], "files": files, "rows": rows, "unlinked": unlinked, "sheet_mapping": batch["sheet_mapping"], "report_template": batch.get("report_template"), "report_reviews": batch.get("report_reviews", {}), "job": batch.get("job", {"state": "idle", "progress": 0, "message": "", "items": []})}
 
 
 def render_photo(path: Path, rotation: int = 0) -> Image.Image:
@@ -505,20 +542,55 @@ def run_unify(batch_id: str, owner: str) -> None:
         temp_docx.write_bytes(docx)
         temp_docx.replace(path / "unified.docx")
         report_ready = False
+        report_pdf_ready = False
+        report_zip_ready = False
         report_error = ""
         if batch.get("report_template"):
             try:
                 from app.services import visit_reports
 
-                progress(96, "Completando formato Word con las cuatro evidencias…")
-                report = visit_reports.generate_automatic(batch, items)
-                temporary = path / "report.docx.tmp"
-                temporary.write_bytes(report)
-                temporary.replace(path / "report.docx")
-                report_ready = True
-            except Exception:  # noqa: BLE001 - keep the existing exports available if OCR or the template fails
-                report_error = "No se pudo completar el formato Word. Los archivos de evidencias siguen disponibles."
-        batch["job"] = {"state": "ready", "progress": 100, "message": "Unificación terminada", "items": items, "report_ready": report_ready, "report_error": report_error}
+                if batch["report_template"].get("institutional") and len(items) > 1:
+                    reports_dir = path / "reports"
+                    reports_dir.mkdir(exist_ok=True)
+                    all_pdf = True
+                    archive_entries: list[tuple[Path, str]] = []
+                    for index, row in enumerate(_selected_rows(batch, items), start=1):
+                        progress(96 + int(2 * (index - 1) / len(items)), f"Completando borrador {index} de {len(items)}…")
+                        safe_point = normalize(row["point"]).upper()[:50]
+                        safe_plate = re.sub(r"[^A-Za-z0-9_-]", "_", row["plate"])[:50]
+                        name = f"AYUDA_MEMORIA_{safe_point}_{safe_plate}_{row['source_row']}"
+                        docx_path = reports_dir / f"{index}.docx"
+                        docx_path.write_bytes(visit_reports.generate_automatic(batch, [row["item"]]))
+                        archive_entries.append((docx_path, f"{name}.docx"))
+                        pdf_path = reports_dir / f"{index}.pdf"
+                        if not visit_reports.convert_report_pdf(batch, docx_path, pdf_path):
+                            all_pdf = False
+                        else:
+                            archive_entries.append((pdf_path, f"{name}.pdf"))
+                    progress(99, "Empaquetando borradores por punto…")
+                    archive = path / "report-archive.zip"
+                    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
+                        for report_path, filename in archive_entries:
+                            output.write(report_path, filename)
+                    report_ready = report_zip_ready = True
+                    report_pdf_ready = all_pdf
+                    if not all_pdf:
+                        report_error = "El ZIP contiene los borradores Word, pero faltan PDF. Comprueba Word o LibreOffice en el servidor."
+                else:
+                    progress(96, "Completando formato Word con las cuatro evidencias…")
+                    report = visit_reports.generate_automatic(batch, items)
+                    temporary = path / "report.docx.tmp"
+                    temporary.write_bytes(report)
+                    temporary.replace(path / "report.docx")
+                    report_ready = True
+                    progress(98, "Convirtiendo borrador Word a PDF…")
+                    report_pdf_ready = visit_reports.convert_report_pdf(batch)
+                    if not report_pdf_ready:
+                        report_error = "El borrador Word está listo, pero no se pudo crear el PDF. Comprueba que Word o LibreOffice esté disponible en el servidor."
+            except Exception as exc:  # noqa: BLE001 - keep the existing exports available if OCR or the template fails
+                report_error = f"No se pudo completar el formato Word ({type(exc).__name__}). Los archivos de evidencias siguen disponibles."
+        complete = not report_error
+        batch["job"] = {"state": "ready" if complete else "partial", "progress": 100 if complete else 99, "message": "Unificación terminada" if complete else "Los documentos disponibles están listos; revisa el problema del borrador", "items": items, "report_ready": report_ready, "report_pdf_ready": report_pdf_ready, "report_zip_ready": report_zip_ready, "report_error": report_error}
         _save(batch)
     except Exception:  # noqa: BLE001 - a background conversion must always leave a visible error state
         try:
@@ -528,6 +600,8 @@ def run_unify(batch_id: str, owner: str) -> None:
                 (path / f"unified.{kind}.tmp").unlink(missing_ok=True)
             (path / "report.docx").unlink(missing_ok=True)
             (path / "report.docx.tmp").unlink(missing_ok=True)
+            (path / "report.pdf").unlink(missing_ok=True)
+            (path / "report-archive.zip").unlink(missing_ok=True)
             batch = load_batch(batch_id, owner)
             batch["job"] = {"state": "error", "progress": 0, "message": "No se pudo unificar. Revisa los archivos e inténtalo de nuevo.", "items": []}
             _save(batch)
@@ -536,10 +610,10 @@ def run_unify(batch_id: str, owner: str) -> None:
 
 
 def output_file(batch: dict, kind: str) -> Path:
-    if kind not in {"pdf", "docx", "report"}:
+    if kind not in {"pdf", "docx", "report", "report-pdf", "report-zip"}:
         raise EvidenceError("Formato de descarga inválido")
-    path = _path(batch["id"]) / ("report.docx" if kind == "report" else f"unified.{kind}")
-    if batch.get("job", {}).get("state") != "ready" or not path.is_file():
+    path = _path(batch["id"]) / ("report.docx" if kind == "report" else "report.pdf" if kind == "report-pdf" else "report-archive.zip" if kind == "report-zip" else f"unified.{kind}")
+    if batch.get("job", {}).get("state") not in {"ready", "partial"} or not path.is_file():
         raise EvidenceError("Pulsa Unificar antes de descargar")
     return path
 

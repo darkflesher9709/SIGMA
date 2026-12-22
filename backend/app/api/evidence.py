@@ -138,6 +138,24 @@ class ReportRequest(BaseModel):
     attendees: list[ReportAttendee] = Field(min_length=1, max_length=30)
 
 
+class ReportReview(BaseModel):
+    place: str = Field(default="", max_length=180)
+    date: str = Field(default="", pattern=r"^$|^\d{4}-\d{2}-\d{2}$")
+    topic: str = Field(default="", max_length=300)
+    responsible: str = Field(default="", max_length=180)
+    attendees: list[ReportAttendee] = Field(default_factory=list, max_length=30)
+
+
+@router.put("/batches/{batch_id}/reports/{item}/review")
+def save_report_review(batch_id: str, item: str, body: ReportReview, user: str = Depends(authorized)) -> dict:
+    try:
+        if body.date:
+            date.fromisoformat(body.date)
+        return visit_reports.save_review(batch_for(batch_id, user), item, body.model_dump())
+    except (evidence.EvidenceError, ValueError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.get("/batches/{batch_id}/reports/{item}/suggestions")
 def report_suggestions(batch_id: str, item: str, user: str = Depends(authorized)) -> dict:
     try:
@@ -160,7 +178,7 @@ def download_report(batch_id: str, item: str, body: ReportRequest, user: str = D
 class Mapping(BaseModel):
     sheet: str
     header_row: int = Field(ge=1)
-    item_col: int = Field(ge=1)
+    item_col: int = Field(ge=0)
     combined_col: int = Field(default=0, ge=0)
     plate_col: int = Field(default=0, ge=0)
     point_col: int = Field(default=0, ge=0)
@@ -243,8 +261,8 @@ def download(batch_id: str, kind: str, user: str = Depends(authorized)) -> FileR
         path = evidence.output_file(batch_for(batch_id, user), kind)
     except evidence.EvidenceError as exc:
         raise HTTPException(422, str(exc)) from exc
-    media_type = "application/pdf" if kind == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    filename = "informe-visitas-siac.docx" if kind == "report" else f"evidencias-siac.{kind}"
+    media_type = "application/zip" if kind == "report-zip" else "application/pdf" if kind in {"pdf", "report-pdf"} else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    filename = "borradores-siac-por-punto.zip" if kind == "report-zip" else "borrador-visita-siac.pdf" if kind == "report-pdf" else "borrador-visita-siac.docx" if kind == "report" else f"evidencias-siac.{kind}"
     return FileResponse(path, filename=filename, media_type=media_type, headers={"Cache-Control": "no-store"})
 
 

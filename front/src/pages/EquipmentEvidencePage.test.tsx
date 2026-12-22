@@ -73,7 +73,7 @@ test('muestra los botones deshabilitados desde el ingreso sin archivos', async (
   root = createRoot(container)
   await act(async () => { root.render(<EquipmentEvidencePage />) })
   const panel = [...container.querySelectorAll('section.evidence-panel')].find(item => item.textContent?.includes('Archivos del lote'))!
-  const labels = ['UNIFICAR ARCHIVOS', 'DESCARGAR WORD DE EVIDENCIAS', 'DESCARGAR INFORME WORD COMPLETO', 'DESCARGAR PDF (.pdf)']
+  const labels = ['UNIFICAR ARCHIVOS', 'DESCARGAR WORD DE EVIDENCIAS', 'DESCARGAR BORRADOR WORD (.docx)', 'DESCARGAR PDF DE EVIDENCIAS', 'DESCARGAR BORRADOR PDF', 'DESCARGAR BORRADORES POR PUNTO (.zip)']
   const buttons = [...panel.querySelectorAll('button')].filter(item => labels.some(label => item.textContent?.trim() === label))
   expect(buttons.map(item => item.textContent?.trim())).toEqual(labels)
   expect(buttons.every(item => item.disabled)).toBe(true)
@@ -178,4 +178,46 @@ test('sugiere asistentes dudosos y exige revisión antes de generar el informe',
   await act(async () => { copy.click() })
   expect(container.querySelector<HTMLInputElement>('input[aria-label="Nombre del asistente 1"]')?.value).toBe('Persona de prueba')
   expect(container.querySelector<HTMLInputElement>('.evidence-confirm input')?.checked).toBe(false)
+})
+
+test('descarga el informe Word completo al terminar la unificación de cuatro evidencias', async () => {
+  await act(async () => { root.unmount() })
+  request.mockResolvedValue({ ...base, report_template: { name: 'formato.docx', bytes: 100 }, job: { state: 'ready', progress: 100, message: '', items: ['2'], report_ready: true } })
+  root = createRoot(container)
+  await act(async () => { root.render(<EquipmentEvidencePage />) })
+  const report = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === 'DESCARGAR BORRADOR WORD (.docx)')!
+  expect(report.hasAttribute('disabled')).toBe(false)
+  await act(async () => { report.click() })
+  expect(fetch).toHaveBeenCalledWith(`/api/v1/evidence/batches/${base.id}/download/report`, expect.objectContaining({ method: 'GET' }))
+})
+
+test('permite revisar la planilla institucional y guardar los datos antes de unificar', async () => {
+  await act(async () => { root.unmount() })
+  request.mockResolvedValue({ ...base, report_template: { name: 'formato.doc', bytes: 100, institutional: true } })
+  root = createRoot(container)
+  await act(async () => { root.render(<EquipmentEvidencePage />) })
+  const point = container.querySelector<HTMLSelectElement>('select[aria-label="Punto para revisar"]')!
+  await act(async () => { point.value = '2'; point.dispatchEvent(new Event('change', { bubbles: true })) })
+  expect(container.textContent).toContain('Revisar datos del borrador institucional')
+  const reviewed = container.querySelector<HTMLInputElement>('.evidence-confirm input')!
+  await act(async () => { reviewed.click() })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...base, report_template: { name: 'formato.doc', institutional: true }, report_reviews: { '2': { place: 'Punto SIAC USAQUEN', date: '', topic: '', responsible: '', attendees: [] } } }) }))
+  const save = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Guardar revisión del punto')!
+  await act(async () => { save.click() })
+  expect(fetch).toHaveBeenCalledWith(`/api/v1/evidence/batches/${base.id}/reports/2/review`, expect.objectContaining({ method: 'PUT' }))
+  expect(container.textContent).toContain('Revisión guardada')
+})
+
+test('descarga los borradores institucionales separados cuando se eligen varios puntos', async () => {
+  await act(async () => { root.unmount() })
+  const second = { ...base.rows[0], item: '3', plate: '123', point: 'OTRO', source_row: 3 }
+  request.mockResolvedValue({ ...base, rows: [...base.rows, second], report_template: { name: 'formato.doc', institutional: true }, job: { state: 'ready', progress: 100, message: '', items: ['2', '3'], report_ready: true, report_zip_ready: true, report_pdf_ready: true } })
+  root = createRoot(container)
+  await act(async () => { root.render(<EquipmentEvidencePage />) })
+  const zip = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === 'DESCARGAR BORRADORES POR PUNTO (.zip)')!
+  const single = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === 'DESCARGAR BORRADOR WORD (.docx)')!
+  expect(zip.hasAttribute('disabled')).toBe(false)
+  expect(single.hasAttribute('disabled')).toBe(true)
+  await act(async () => { zip.click() })
+  expect(fetch).toHaveBeenCalledWith(`/api/v1/evidence/batches/${base.id}/download/report-zip`, expect.objectContaining({ method: 'GET' }))
 })
