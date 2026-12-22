@@ -244,6 +244,8 @@ def _fill_table(document: Document, place: str, date: str, attendees: list[dict]
     if header_row is None:
         raise evidence.EvidenceError("La tabla de asistentes necesita una fila con Nombre")
     end_row = next((i for i in range(header_row + 1, len(labels)) if labels[i] != "asistentes"), len(labels))
+    if any("ASISTENCIA PDF" in cell.text for row in table.rows[header_row + 1:] for cell in row.cells):
+        end_row = next((i for i in range(header_row + 1, len(labels)) if not any(cell.text.strip() for cell in table.rows[i].cells) or labels[i] not in {"", "asistentes"}), len(labels))
     if end_row == header_row + 1:
         raise evidence.EvidenceError("El formato Word no tiene filas para asistentes")
     source_place = table.rows[place_row].cells[1].text.strip()
@@ -264,6 +266,9 @@ def _fill_table(document: Document, place: str, date: str, attendees: list[dict]
         _set_cell(row.cells[1], person["name"])
         _set_cell(row.cells[2], person["role"])
         _set_cell(row.cells[4], person["department"])
+    for node in table._tbl.xpath('.//w:t'):
+        if node.text and node.text.strip().casefold() == "asistencia pdf":
+            node.text = ""
 
 
 def generate(batch: dict, item: str, place: str, date: str, attendees: list[dict]) -> bytes:
@@ -331,7 +336,20 @@ def _fill_automatic(document: Document, row: dict, hints: dict, review: dict | N
                 if id(cell._tc) not in seen:
                     _set_cell(cell, "PENDIENTE DE REVISIÓN" if label == "compromisos" else "")
                     seen.add(id(cell._tc))
-    document.add_paragraph("BORRADOR SIAC IA: verifica lugar, fecha, tema, asistentes, responsable y placa; aprueba el texto institucional antes de usar el acta.")
+    draft_note = "BORRADOR SIAC IA: verifica lugar, fecha, tema, asistentes, responsable y placa; aprueba el texto institucional antes de usar el acta."
+    if institutional:
+        development = next((entry.cells[1] for entry in table.rows if entry.cells[0].text.strip().casefold() == "desarrollo"), None)
+        if development is not None:
+            paragraphs = development.paragraphs
+            heading = next((index for index, paragraph in enumerate(paragraphs) if evidence.normalize(paragraph.text) == "desarrollo"), None)
+            if heading is not None and heading + 3 < len(paragraphs):
+                _set_paragraph(paragraphs[heading + 3], draft_note)
+            else:
+                document.add_paragraph(draft_note)
+        else:
+            document.add_paragraph(draft_note)
+    else:
+        document.add_paragraph(draft_note)
     if institutional:
         used_images = {node.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id") for node in document.element.body.xpath('.//*[local-name()="imagedata"]')}
         for rid, relationship in list(document.part.rels.items()):
@@ -358,6 +376,9 @@ def _replace_institutional_images(document: Document, batch: dict, row: dict) ->
     replaced = set()
     relation = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
     try:
+        if not document.element.body.xpath('.//*[local-name()="imagedata"]'):
+            _insert_images_in_empty_slots(document, images)
+            return
         for paragraph in document.paragraphs:
             normalized = evidence.normalize(paragraph.text)
             if "registrofotogr" in normalized:
@@ -399,6 +420,29 @@ def _replace_institutional_images(document: Document, batch: dict, row: dict) ->
     finally:
         photo.close()
         attendance.close()
+
+
+def _insert_images_in_empty_slots(document: Document, images: dict[str, Image.Image]) -> None:
+    """Fill the blank annex spaces of the SIAC equipment format."""
+    slots = {}
+    for index, paragraph in enumerate(document.paragraphs):
+        normalized = evidence.normalize(paragraph.text)
+        key = "registrofotografico" if "registrofotogr" in normalized else "registrodeasistencia" if "registrodeasistencia" in normalized else None
+        if key:
+            slots[key] = next((candidate for candidate in document.paragraphs[index + 1:] if not candidate.text.strip()), None)
+    if any(slots.get(key) is None for key in images):
+        raise evidence.EvidenceError("El formato de equipos SIAC no tiene espacios para la foto y la planilla")
+    for key, maximum in (("registrofotografico", (6.3, 4.2)), ("registrodeasistencia", (6.3, 7.2))):
+        image = images[key]
+        ratio = min(maximum[0] / image.width, maximum[1] / image.height)
+        stream = io.BytesIO()
+        image.save(stream, format="PNG")
+        stream.seek(0)
+        slot = slots[key]
+        slot.add_run().add_picture(stream, width=Inches(image.width * ratio), height=Inches(image.height * ratio))
+    while document.paragraphs and not document.paragraphs[-1].text.strip() and not document.paragraphs[-1]._p.xpath('.//w:drawing | .//w:pict'):
+        trailing = document.paragraphs[-1]._p
+        trailing.getparent().remove(trailing)
 
 
 def _append_evidence(document: Document, batch: dict, row: dict) -> None:

@@ -82,6 +82,40 @@ def test_visit_report_keeps_template_and_requires_reviewed_data():
     assert hints["place"] == "Punto SIAC USAQUEN"
 
 
+def test_equipment_format_fills_blank_photo_and_attendance_slots():
+    template = Document()
+    header = template.sections[0].header.add_table(rows=1, cols=1, width=template.sections[0].page_width)
+    header.cell(0, 0).text = "Código: FOR-GD-040"
+    table = template.add_table(rows=8, cols=6)
+    for index, label in enumerate(("Lugar", "Fecha", "Tema", "Desarrollo", "Asistentes", "Asistentes", "", "Compromisos")):
+        table.cell(index, 0).text = label
+    table.cell(4, 1).text = "Nombre"
+    table.cell(5, 1).text = "ASISTENCIA PDF"
+    table.cell(6, 1).text = "ASISTENCIA PDF"
+    development = table.cell(3, 1)
+    for value in ("Objetivo:", "ANTIGUO", "Desarrollo:", "PLACA y LOCALIDAD", "Responsable anterior"):
+        development.add_paragraph(value)
+    template.add_paragraph("Registro fotográfico")
+    template.add_paragraph()
+    template.add_paragraph("Registro de asistencia.")
+    template.add_paragraph()
+    stream = io.BytesIO()
+    template.save(stream)
+    batch = evidence.create_batch("victoria")
+    evidence.add_file(batch, "sheet", "maestro.xlsx", workbook((2, "2250588_USAQUEN")))
+    evidence.add_file(batch, "photo", "2. USAQUEN.jpg", image_bytes())
+    evidence.add_file(batch, "attendance", "2. USAQUEN.pdf", pdf_bytes(1))
+    visit_reports.save_template(batch, "FORMATO DE EQUIPOS SIAC.docx", stream.getvalue())
+    output = visit_reports.generate_automatic(batch, ["2"])
+    result = Document(io.BytesIO(output))
+    text = " ".join(paragraph.text for paragraph in result.tables[0].cell(3, 1).paragraphs)
+    assert "2250588" in text and "USAQUEN" in text and "ANTIGUO" not in text
+    assert len(result.inline_shapes) == 2
+    assert all("ASISTENCIA PDF" not in result.tables[0].cell(index, 1).text for index in (5, 6))
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert b"ASISTENCIA PDF" not in archive.read("word/document.xml")
+
+
 def test_visit_report_routes_require_owner_and_return_docx(monkeypatch):
     app = FastAPI()
     app.include_router(evidence_api.router)
