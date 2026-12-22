@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('../services/api', () => ({ API: '/api/v1', request }))
-vi.mock('../pages-mode', () => ({ PAGES_DEMO: false }))
+vi.mock('../pages-mode', () => ({ PAGES_DEMO: false, HOSTED_DEMO: false }))
 
 import EquipmentEvidencePage from './EquipmentEvidencePage'
 

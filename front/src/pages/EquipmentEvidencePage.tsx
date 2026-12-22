@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, Download, FileImage, FileSpreadsheet, FileText, RotateCw, Trash2, UploadCloud, X } from 'lucide-react'
 import { API, request } from '../services/api'
-import { PAGES_DEMO } from '../pages-mode'
+import { HOSTED_DEMO, PAGES_DEMO } from '../pages-mode'
 import './equipment-evidence.css'
 
 type EvidenceFile = { id: string; kind: 'sheet' | 'photo' | 'attendance'; name: string; bytes: number; pages?: number; rotations?: number[]; rotation?: number; linked_item: string | null; issue: string | null; order?: number; sheets?: string[] }
@@ -218,6 +218,7 @@ export default function EquipmentEvidencePage() {
   async function uploadReportTemplate(file: File) {
     if (PAGES_DEMO || busy || processing) return
     if (!/\.docx?$/i.test(file.name)) { setReportError('Selecciona un formato Word .doc o .docx.'); return }
+    if (HOSTED_DEMO && /\.doc$/i.test(file.name)) { setReportError('El servidor en línea no puede abrir .doc antiguo. En Word usa Archivo → Guardar como → Documento de Word (.docx) y sube la copia .docx.'); return }
     setReportBusy(true); setReportError('')
     try {
       const current = await startBatch()
@@ -302,7 +303,7 @@ export default function EquipmentEvidencePage() {
         {fileErrors[zone.kind] && <p className="evidence-error" role="alert">{fileErrors[zone.kind]}</p>}
       </section>
     })}</div>
-    <section className="evidence-panel evidence-report-template"><div><h2>4 · Formato Word de visita</h2><p>Sube el formato .doc o .docx. En equipos con Word o LibreOffice, el .doc se convierte localmente. Al pulsar UNIFICAR ARCHIVOS, SIAC completará el Word con el inventario, las fotos y la planilla de cada punto seleccionado. Los datos que no pueda leer quedarán marcados para revisión. Si el servidor no dispone de conversor, sube una copia .docx aprobada.</p></div><label className="evidence-upload"><UploadCloud size={17} /> {batch?.report_template ? 'Reemplazar formato Word' : 'Subir formato Word'}<input type="file" accept=".doc,.docx" disabled={busy || reportBusy || processing || PAGES_DEMO} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadReportTemplate(file); event.target.value = '' }} /></label>{batch?.report_template && <div className="evidence-uploaded" role="status"><strong><CheckCircle2 size={17} /> Formato Word cargado</strong><span>{batch.report_template.name}</span></div>}{reportError && <p className="evidence-error" role="alert">{reportError}</p>}</section>
+    <section className="evidence-panel evidence-report-template"><div><h2>4 · Formato Word de visita</h2><p>{HOSTED_DEMO ? 'En la plataforma en línea sube una copia .docx del formato. Si tienes el archivo .doc antiguo, ábrelo en Word y usa Archivo → Guardar como → Documento de Word (.docx). La conversión ocurre en tu equipo; instalar Word allí no instala el conversor en FastAPI Cloud.' : 'Sube el formato .doc o .docx. Este equipo puede convertir el .doc si tiene Word o LibreOffice. Los datos que no pueda leer quedarán marcados para revisión.'} SIAC completará el Word con el inventario, las fotos y la planilla de cada punto seleccionado.</p></div><label className="evidence-upload"><UploadCloud size={17} /> {batch?.report_template ? 'Reemplazar formato Word' : 'Subir formato Word'}<input type="file" accept={HOSTED_DEMO ? '.docx' : '.doc,.docx'} disabled={busy || reportBusy || processing || PAGES_DEMO} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadReportTemplate(file); event.target.value = '' }} /></label>{batch?.report_template && <div className="evidence-uploaded" role="status"><strong><CheckCircle2 size={17} /> Formato Word cargado</strong><span>{batch.report_template.name}</span></div>}{reportError && <p className="evidence-error" role="alert">{reportError}</p>}</section>
     {batch?.report_template?.institutional && <>
       <div className="evidence-notice" role="status">Formato FOR-GD-040 detectado. La placa se coloca en Desarrollo. Revisa los datos de cada planilla aquí; los campos vacíos quedarán PENDIENTES y cada documento dirá BORRADOR. Si seleccionas varios puntos, descarga sus documentos separados en ZIP.</div>
       <section className="evidence-panel evidence-report-builder">

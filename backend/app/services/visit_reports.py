@@ -66,7 +66,7 @@ def _convert_legacy_doc(batch: dict, data: bytes) -> bytes:
             script = f"$ErrorActionPreference='Stop'; $word=New-Object -ComObject Word.Application; $word.Visible=$false; $word.DisplayAlerts=0; try {{ $doc=$word.Documents.Open('{quoted_source}',$false,$true); $doc.SaveAs2('{quoted_target}',16); $doc.Close($false) }} finally {{ $word.Quit() }}"
             command = ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
         else:
-            raise evidence.EvidenceError("Para cargar .doc instala Word o LibreOffice en este equipo, o guarda una copia .docx aprobada")
+            raise evidence.EvidenceError("Este servidor no puede convertir archivos .doc antiguos. Abre el formato en Word o LibreOffice, guarda una copia .docx y sube esa copia. Instalar Word en tu computador no cambia el servidor.")
         result = subprocess.run(command, capture_output=True, timeout=60, check=False)
         if result.returncode or not target.is_file():
             raise evidence.EvidenceError("No se pudo convertir el .doc localmente. Guarda una copia .docx en Word y súbela")
